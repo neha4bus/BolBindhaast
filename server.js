@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { messages, parseFeedback, SCHEMA } from './coach.js';
+import { createLimits, LimitError, wavSeconds } from './limits.js';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 if (existsSync(at('.env'))) {
@@ -19,7 +20,28 @@ const KEY = process.env.SARVAM_API_KEY || '';
 const BASE = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
 const PORT = Number(process.env.PORT) || 3000;
 const VOICE = process.env.COACH_VOICE || 'aparna_en_companion'; // any bulbul:v4-flash voice
-const HOST = process.env.HOST || '127.0.0.1';
+const ON_RENDER = process.env.RENDER === 'true'; // Render sets this itself
+const HOST = process.env.HOST || (ON_RENDER ? '0.0.0.0' : '127.0.0.1');
+const whole = (name, fallback) => (/^\d+$/.test(process.env[name] || '') ? Number(process.env[name]) : fallback);
+const LOCAL = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
+const JUDGE_CODE = process.env.JUDGE_CODE || '';
+const limits = createLimits({
+  on: process.env.LIMITS ? process.env.LIMITS !== 'off' : !LOCAL, // always on once other people can reach the app
+  speeches: whole('LIMIT_PER_VISITOR', 6), total: whole('LIMIT_PER_DAY', 100),
+  judgeSpeeches: whole('LIMIT_PER_JUDGE', 40), judgeTotal: whole('LIMIT_JUDGES_PER_DAY', 100),
+  judgeCode: JUDGE_CODE,
+});
+const PROXIES = whole('PROXIES', 0); // how many of your host's proxies sit in front of this server
+
+const safeDecode = (v) => { try { return decodeURIComponent(v || ''); } catch { return ''; } };
+
+function visitor(req) {
+  // Only the entries added by your own host can be trusted, so count from the right.
+  const chain = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  // Render's edge sets True-Client-IP itself, and lets visitors add their own X-Forwarded-For entries.
+  const address = (ON_RENDER && req.headers['true-client-ip']) || (PROXIES && chain.at(-PROXIES)) || req.socket.remoteAddress;
+  return limits.who(address, safeDecode(req.headers['x-judge-code']));
+}
 const MAX_BYTES = 2 * 1024 * 1024; // 30 s of 16 kHz mono WAV is just under 1 MB
 const THINK_LANGS = new Set(['mr-IN', 'hi-IN', 'gu-IN', 'kn-IN', 'ta-IN', 'te-IN', 'bn-IN']);
 const FILES = {
@@ -46,6 +68,14 @@ async function readJson(req) {
     if (e instanceof AppError) throw e;
     throw new AppError(400, 'The app sent something unreadable. Reload the page.');
   }
+}
+
+async function readAudio(req) {
+  const audio = await readBody(req);
+  const seconds = wavSeconds(audio);
+  if (seconds === null) throw new AppError(400, 'That recording is in the wrong format. Reload the page and record again.');
+  if (seconds > 30) throw new AppError(413, 'That piece of audio is too long.');
+  return audio;
 }
 
 async function readBody(req) {
@@ -101,21 +131,24 @@ async function speechToText(audio, fields) {
 async function think(req, url) {
   const lang = url.searchParams.get('lang') || 'mr-IN';
   if (!THINK_LANGS.has(lang)) throw new AppError(400, 'That language is not supported here.');
-  const audio = await readBody(req);
+  const audio = await readAudio(req);
+  const giveBack = limits.take('thought', visitor(req));
   // codemix keeps English words in English, which is how people really think aloud.
   const [own, english] = await Promise.all([
     speechToText(audio, { mode: 'codemix', language_code: lang }),
     speechToText(audio, { mode: 'translate', language_code: lang }),
-  ]);
+  ]).catch((e) => { giveBack(); throw e; });
   return { original: own.transcript || '', english: english.transcript || '' };
 }
 
 async function english(req) {
-  const audio = await readBody(req);
+  const audio = await readAudio(req);
+  const piece = limits.addPiece(req.headers['x-speech'], visitor(req), wavSeconds(audio));
   // verbatim keeps "um" and "uh"; word timing lets us measure pauses and pace.
   const r = await speechToText(audio, {
     mode: 'verbatim', language_code: 'en-IN', timestamp_granularity: 'word',
-  });
+  }).catch((e) => { piece.failed(); throw e; });
+  piece.ok();
   return { transcript: r.transcript || '', words: Array.isArray(r.words) ? r.words : [] };
 }
 
@@ -125,6 +158,7 @@ async function coach(req) {
   const data = await readJson(req);
   const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 5000), thought: field(data.thought, 2000), aim: field(data.aim, 60) };
   if (!input.transcript) throw new AppError(400, 'There is no answer to coach yet. Record one in English.');
+  limits.coachSpeech(field(data.speech, 60), visitor(req));
   // A little reasoning first. If that reply is unusable, ask once more with reasoning off.
   for (const reasoning_effort of ['low', null]) {
     const r = await json('/v1/chat/completions', {
@@ -142,7 +176,7 @@ async function coach(req) {
   throw new AppError(502, 'The coach’s reply came back incomplete. Ask again.');
 }
 
-const spoken = new Map(); // recent clips, so repeated lines are not paid for twice
+const spoken = new Map(); // saved clips, so repeated lines are not paid for twice
 async function speak(req) {
   const data = await readJson(req);
   const text = field(data.text, 1200);
@@ -150,29 +184,43 @@ async function speak(req) {
   const pace = data.slow === true ? 0.8 : 1;
   if (!text) throw new AppError(400, 'There is nothing to say.');
   const key = `${language_code}|${pace}|${text}`;
-  if (!spoken.has(key)) {
+  if (!spoken.has(key)) { // a line that is already saved costs nothing, so it is never limited
+    const giveBack = limits.take('voice', visitor(req));
     const r = await json('/text-to-speech', {
       text, language_code, pace, model: 'bulbul:v4-flash', speaker: VOICE,
       speech_sample_rate: 24000, output_audio_codec: 'mp3',
-    }, 'Sarvam could not speak this. If you changed COACH_VOICE, check the voice name.');
+    }, 'Sarvam could not speak this. If you changed COACH_VOICE, check the voice name.').catch((e) => { giveBack(); throw e; });
     if (!r.audios?.[0]) throw new AppError(502, 'Sarvam sent no audio. Try again.');
-    if (spoken.size >= 60) spoken.delete(spoken.keys().next().value);
+    if (spoken.size >= 200) spoken.delete(spoken.keys().next().value);
     spoken.set(key, Buffer.from(r.audios[0], 'base64'));
   }
   return spoken.get(key);
 }
 
-const API = { '/api/think': think, '/api/english': english, '/api/coach': coach, '/api/speak': speak };
+// Asked for just before recording, so nobody speaks for two minutes and then hears "no turns left".
+async function begin(req) {
+  await readJson(req);
+  const who = visitor(req);
+  const speech = limits.startSpeech(who);
+  return { speech, left: limits.left(who) };
+}
+
+const API = { '/api/start': begin, '/api/think': think, '/api/english': english, '/api/coach': coach, '/api/speak': speak };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (req.method === 'POST' && Object.hasOwn(API, url.pathname)) {
+      if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError(403, 'Open BolBindhaast itself to use it.');
       if (!KEY) throw new AppError(503, 'No Sarvam key yet. Add SARVAM_API_KEY to your .env file, then restart.');
       const out = await API[url.pathname](req, url);
       if (!Buffer.isBuffer(out)) return send(res, 200, out);
       res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
       return res.end(out);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/usage') {
+      const who = visitor(req);
+      return send(res, 200, { left: limits.left(who), judge: who.role === 'judge' });
     }
     if (req.method === 'GET' && FILES[url.pathname]) {
       const [name, type] = FILES[url.pathname];
@@ -182,10 +230,13 @@ http.createServer(async (req, res) => {
     }
     send(res, 404, { error: 'Not found' });
   } catch (e) {
-    if (!(e instanceof AppError)) console.error(e);
-    send(res, e.status || 500, { error: e instanceof AppError ? e.message : 'Something broke on the server. Check the terminal.' });
+    const known = e instanceof AppError || e instanceof LimitError;
+    if (!known) console.error(e);
+    send(res, known ? e.status : 500, { error: known ? e.message : 'Something broke on the server. Check the terminal.' });
   }
 }).listen(PORT, HOST, () => {
   console.log(`BolBindhaast is running at http://localhost:${PORT}`);
+  if (!limits.on) console.log('Usage limits are off, because only this computer can reach the app.');
+  if (JUDGE_CODE && JUDGE_CODE.length < 12) console.log('JUDGE_CODE is ignored: make it at least 12 characters.');
   if (!KEY) console.log('No SARVAM_API_KEY found. The sample works; recording needs a key in .env.');
 });

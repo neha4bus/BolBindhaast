@@ -31,6 +31,23 @@ let run = 0; // goes up with every take, so late replies for an old one are igno
 const speakStep = $('.speak');
 const length = () => LENGTHS[$('#length').value];
 
+// ---------- daily turns ----------
+// A judge's link ends in #judge=code. The part after # is never sent in a web address; we pass it on privately.
+let judgeCode = '';
+try {
+  const found = new URLSearchParams(location.hash.slice(1)).get('judge');
+  if (found) { sessionStorage.setItem('judge', found); window.history.replaceState(null, '', location.pathname); }
+  judgeCode = found || sessionStorage.getItem('judge') || '';
+} catch { /* storage blocked: the code lasts until reload */ }
+const access = () => (judgeCode ? { 'X-Judge-Code': encodeURIComponent(judgeCode) } : {});
+let left = null; // null means no limit
+function showLeft(n) {
+  left = n;
+  $('#left').hidden = n === null;
+  $('#left').textContent = n === 0 ? 'No speeches left today. New ones open at midnight, India time.' : `${n} ${n === 1 ? 'speech' : 'speeches'} left today`;
+}
+fetch('/api/usage', { headers: access() }).then((r) => r.json()).then((u) => showLeft(u.left)).catch(() => {});
+
 // ---------- the topic ----------
 TOPICS.forEach((t) => $('#pick').append(new Option(t, t)));
 $('#draw').onclick = () => {
@@ -58,7 +75,7 @@ async function setTopic(text) {
     welcomed = true;
     await say(lines, { status: $('#topicStatus') });
   }
-  if (mine === run && !live && !busy) startCountdown();
+  if (mine === run && !live && !busy && left !== 0) startCountdown();
 }
 
 function startCountdown() {
@@ -105,6 +122,11 @@ async function start(step) {
   try {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('unsupported');
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let speech = '';
+    if (!isThink) {
+      const turn = await (await post('/api/start', {})).json().catch(() => ({}));
+      speech = turn.speech; showLeft(turn.left ?? null);
+    }
     const recorder = new MediaRecorder(stream);
     const chunks = [];
     const label = button.textContent;
@@ -116,7 +138,7 @@ async function start(step) {
       button.textContent = label; button.classList.remove('live');
       if (!isThink) { speakStep.dataset.light = 'none'; $('#signal').textContent = ''; }
       live = null;
-      finish(step, new Blob(chunks, { type: recorder.mimeType }), limits);
+      finish(step, new Blob(chunks, { type: recorder.mimeType }), limits, speech);
     };
     const tick = () => {
       const s = (performance.now() - began) / 1000;
@@ -139,18 +161,19 @@ async function start(step) {
     status.textContent = {
       NotAllowedError: 'The microphone is blocked. Allow it in your browser’s address bar, then try again.',
       NotFoundError: 'No microphone found. Plug one in, then try again.',
-    }[e.name] || 'This browser could not start recording. Try Chrome, at http://localhost.';
+      TypeError: 'Could not reach the app. Is the server still running?',
+    }[e.name] || e.shown || 'This browser could not start recording. Try Chrome, at http://localhost.';
   } finally { busy = false; refreshButtons(); }
 }
 
-async function sendAudio(path, pcm) {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav(pcm) });
+async function sendAudio(path, pcm, speech = '') {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Speech': speech, ...access() }, body: wav(pcm) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error);
   return data;
 }
 
-async function finish(step, recording, limits) {
+async function finish(step, recording, limits, speech) {
   const status = $('.status', step);
   const isThink = step === $('.think');
   busy = true; refreshButtons();
@@ -179,10 +202,10 @@ async function finish(step, recording, limits) {
       thought = data.english;
       $('.out', step).hidden = false;
     } else {
-      const speech = join(pieces, await Promise.all(pieces.map((p) => sendAudio('/api/english', p.pcm))));
+      const said = join(pieces, await Promise.all(pieces.map((p) => sendAudio('/api/english', p.pcm, speech))));
       sent = false;
-      showResult({ ...speech, seconds: pcm.length / 16000, limits }, false);
-      take.url = url;
+      showResult({ ...said, seconds: pcm.length / 16000, limits }, false);
+      take.url = url; take.speech = speech;
       if (take.metrics.wpm !== null) takes.push(take);
       showCompare(takes);
       remember();
@@ -192,14 +215,14 @@ async function finish(step, recording, limits) {
   } catch (e) {
     status.textContent = explain(e);
     // A good speech is not lost to a bad connection.
-    if (sent) { $('.resend', step).hidden = false; $('.resend', step).onclick = () => finish(step, recording, limits); }
+    if (sent) { $('.resend', step).hidden = false; $('.resend', step).onclick = () => finish(step, recording, limits, speech); }
   } finally { busy = false; refreshButtons(); }
 }
 
 // ---------- the evaluation ----------
 async function post(path, body) {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error((await res.json()).error);
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...access() }, body: JSON.stringify(body) });
+  if (!res.ok) { const { error } = await res.json(); throw Object.assign(new Error(error), { shown: error }); }
   return res;
 }
 
@@ -210,7 +233,7 @@ async function askCoach() {
   if (asked.metrics.wpm === null) { $('#coachStatus').textContent = 'Speak for at least 10 seconds and I can coach what you said.'; return; }
   $('#coachStatus').textContent = 'Your coach is preparing your evaluation';
   try {
-    const f = await (await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, aim: asked.limits.aim })).json();
+    const f = await (await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, aim: asked.limits.aim, speech: asked.speech })).json();
     if (mine !== run) return;
     showCoach(f, OPENERS[run % OPENERS.length]);
     showCompare(takes);

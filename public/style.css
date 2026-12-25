@@ -64,6 +64,7 @@ mark.maybe { border-bottom: 3px dotted var(--rani); }
 .key { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; padding: 0; margin: 0; font-size: 1rem; }
 .big { min-height: 3.75rem; padding: .6rem 2rem; font-size: 1.3rem; background: var(--rani); }
 .settings { margin-top: 1rem; }
+#left { margin: 1rem 0 0; font-weight: 600; }
 #pick { max-width: 16rem; }
 .topic select { font-weight: 600; }
 #clock { font: 700 clamp(4rem, 11vw, 7rem)/1 "Baloo 2", Mukta, sans-serif; font-variant-numeric: tabular-nums; margin: 0; }

@@ -55,6 +55,22 @@ Direct transcription takes up to 30 seconds, so a longer speech is cut at its qu
 
 The app saves no recordings or transcripts. Takes on the current topic stay in the open page, so you can compare them, and are gone when you change topic or close it. Your audio, transcripts and the coach's text are sent to Sarvam for processing. Practice history (topics and numbers only) stays in your browser, and you can clear it.
 
+## Usage limits
+
+The live app runs on one Sarvam key, so use is limited each day. Limits are off on your own computer and switch on when the app is online.
+
+| | Speeches a day |
+|---|---|
+| Each visitor | 6 |
+| All visitors together | 100 |
+| Judges, counted separately | 40 each, 100 together |
+
+Each speech is capped at 2:40 of audio and 3 coaching requests. Think-aloud turns and voice clips have matching limits. The sample result is always free. Change the numbers with the settings in `.env.example`.
+
+Visitors are counted by a scrambled form of their internet address, kept in memory only. People on one network can share a limit. Counts start again at midnight India time, and also when the server restarts, so also use a Sarvam key with limited credits.
+
 ## Before you deploy
 
-The server listens only on your computer by default. Set `HOST=0.0.0.0` to deploy, and use HTTPS, which browsers require for the microphone. There is no login or rate limit yet, so anyone with the link can spend your Sarvam credits.
+On Render, create a Node web service from this repo with the start command `node server.js`, and add `SARVAM_API_KEY` and `JUDGE_CODE` as environment variables. Everything else is automatic.
+
+Elsewhere, set `HOST=0.0.0.0`, and use HTTPS, which browsers require for the microphone. Set `PROXIES` to match your host, or all visitors may be counted as one.
