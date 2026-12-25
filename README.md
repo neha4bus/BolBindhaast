@@ -1,6 +1,8 @@
 # BolBindhaast (बोल बिनधास्त)
 
-**Think in Marathi, speak clearly in English.**
+**तू बोल बिनधास्त, मी आहे ना!** (Speak fearlessly, I'm here!)
+
+Think in Marathi, speak clearly in English.
 
 A 30-second speaking coach for people whose ideas arrive in one language and have to leave in another. Built for the Sarvam Year-End Hackathon, "Learn a New Skill" track.
 

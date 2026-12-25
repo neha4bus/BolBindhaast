@@ -11,7 +11,9 @@ h1, h2, .brand, #tip, dd { font-family: "Baloo 2", Mukta, "Noto Sans Devanagari"
 h1 { font-size: clamp(2.2rem, 6vw, 4.25rem); line-height: 1.08; font-weight: 700; margin: 0 0 .75rem; max-width: 17ch; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 700; margin: 0 0 .4rem; }
 h3 { font-size: 1rem; margin: 1rem 0 0; }
-.topic { padding: clamp(2rem, 6vw, 4rem) 0 2.5rem; }
+.tagline { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; }
+.tagline span { display: block; font: 700 clamp(1.5rem, 4vw, 2.1rem)/1.35 "Baloo 2", Mukta, "Noto Sans Devanagari", sans-serif; color: var(--rani); }
+.topic { padding: clamp(1.75rem, 4vw, 2.75rem) 0 2.5rem; }
 button, select { font: inherit; color: inherit; cursor: pointer; }
 .plain { background: none; border: 0; padding: .5rem 0; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--rani); text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--rani); outline-offset: 3px; }
