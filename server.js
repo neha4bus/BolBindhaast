@@ -3,6 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { messages, parseFeedback, SCHEMA } from './coach.js';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 if (existsSync(at('.env'))) {
@@ -17,6 +18,7 @@ if (existsSync(at('.env'))) {
 const KEY = process.env.SARVAM_API_KEY || '';
 const BASE = process.env.SARVAM_BASE_URL || 'https://api.sarvam.ai';
 const PORT = Number(process.env.PORT) || 3000;
+const VOICE = process.env.COACH_VOICE || 'aparna_en_companion'; // any bulbul:v4-flash voice
 const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BYTES = 2 * 1024 * 1024; // 30 s of 16 kHz mono WAV is just under 1 MB
 const THINK_LANGS = new Set(['mr-IN', 'hi-IN', 'gu-IN', 'kn-IN', 'ta-IN', 'te-IN', 'bn-IN']);
@@ -36,6 +38,13 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+async function readJson(req) {
+  try { return JSON.parse((await readBody(req)).toString('utf8')) || {}; } catch (e) {
+    if (e instanceof AppError) throw e;
+    throw new AppError(400, 'The app sent something unreadable. Reload the page.');
+  }
+}
+
 async function readBody(req) {
   const chunks = [];
   let size = 0;
@@ -49,34 +58,41 @@ async function readBody(req) {
 }
 
 const SARVAM_ERRORS = {
-  400: 'Sarvam could not read this recording. Record it again, for less than 30 seconds.',
   402: 'Your Sarvam account is out of credits. Add credits in the Sarvam dashboard.',
   401: 'Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.',
   403: 'Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.',
   429: 'Too many requests to Sarvam. Wait a minute, then record again.',
 };
 
+async function callSarvam(path, { headers = {}, body, on400 }) {
+  let r;
+  try {
+    r = await fetch(`${BASE}${path}`, {
+      method: 'POST',
+      headers: { 'api-subscription-key': KEY, ...headers },
+      body,
+      signal: AbortSignal.timeout(45000),
+    });
+    if (r.ok) return await r.json();
+  } catch {
+    throw new AppError(504, 'Could not reach Sarvam. Check your internet connection and try again.');
+  }
+  console.error(`Sarvam ${r.status} ${path}:`, (await r.text()).slice(0, 500));
+  throw new AppError(502, (r.status === 400 && on400) || SARVAM_ERRORS[r.status] || 'Sarvam had a problem. Try again in a minute.');
+}
+
+const json = (path, data, on400) => callSarvam(path, {
+  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), on400,
+});
+
 async function speechToText(audio, fields) {
   const form = new FormData();
   form.append('file', new Blob([audio], { type: 'audio/wav' }), 'take.wav');
   form.append('model', 'saaras:v4');
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  let r;
-  try {
-    r = await fetch(`${BASE}/speech-to-text`, {
-      method: 'POST',
-      headers: { 'api-subscription-key': KEY },
-      body: form,
-      signal: AbortSignal.timeout(45000),
-    });
-  } catch {
-    throw new AppError(504, 'Could not reach Sarvam. Check your internet connection and try again.');
-  }
-  if (!r.ok) {
-    console.error(`Sarvam ${r.status} (${fields.mode}):`, (await r.text()).slice(0, 500));
-    throw new AppError(502, SARVAM_ERRORS[r.status] || 'Sarvam had a problem. Try again in a minute.');
-  }
-  return r.json();
+  return callSarvam('/speech-to-text', {
+    body: form, on400: 'Sarvam could not read this recording. Record it again, for less than 30 seconds.',
+  });
 }
 
 async function think(req, url) {
@@ -100,12 +116,60 @@ async function english(req) {
   return { transcript: r.transcript || '', words: Array.isArray(r.words) ? r.words : [] };
 }
 
+const field = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+async function coach(req) {
+  const data = await readJson(req);
+  const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 2000), thought: field(data.thought, 2000) };
+  if (!input.transcript) throw new AppError(400, 'There is no answer to coach yet. Record one in English.');
+  // A little reasoning first. If that reply is unusable, ask once more with reasoning off.
+  for (const reasoning_effort of ['low', null]) {
+    const r = await json('/v1/chat/completions', {
+      model: 'sarvam-105b',
+      messages: messages(input),
+      reasoning_effort,
+      temperature: 0.4,
+      max_tokens: 3000,
+      response_format: { type: 'json_schema', json_schema: { name: 'coach_feedback', strict: true, schema: SCHEMA } },
+    });
+    const feedback = parseFeedback(r.choices?.[0]?.message?.content);
+    if (feedback) return feedback;
+    console.error('Coach reply was unusable, finish_reason:', r.choices?.[0]?.finish_reason);
+  }
+  throw new AppError(502, 'The coach’s reply came back incomplete. Ask again.');
+}
+
+const spoken = new Map(); // recent clips, so repeated lines are not paid for twice
+async function speak(req) {
+  const data = await readJson(req);
+  const text = field(data.text, 900);
+  const language_code = data.language === 'mr-IN' ? 'mr-IN' : 'en-IN';
+  const pace = data.slow === true ? 0.8 : 1;
+  if (!text) throw new AppError(400, 'There is nothing to say.');
+  const key = `${language_code}|${pace}|${text}`;
+  if (!spoken.has(key)) {
+    const r = await json('/text-to-speech', {
+      text, language_code, pace, model: 'bulbul:v4-flash', speaker: VOICE,
+      speech_sample_rate: 24000, output_audio_codec: 'mp3',
+    }, 'Sarvam could not speak this. If you changed COACH_VOICE, check the voice name.');
+    if (!r.audios?.[0]) throw new AppError(502, 'Sarvam sent no audio. Try again.');
+    if (spoken.size >= 60) spoken.delete(spoken.keys().next().value);
+    spoken.set(key, Buffer.from(r.audios[0], 'base64'));
+  }
+  return spoken.get(key);
+}
+
+const API = { '/api/think': think, '/api/english': english, '/api/coach': coach, '/api/speak': speak };
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
-    if (req.method === 'POST' && (url.pathname === '/api/think' || url.pathname === '/api/english')) {
+    if (req.method === 'POST' && Object.hasOwn(API, url.pathname)) {
       if (!KEY) throw new AppError(503, 'No Sarvam key yet. Add SARVAM_API_KEY to your .env file, then restart.');
-      return send(res, 200, url.pathname === '/api/think' ? await think(req, url) : await english(req));
+      const out = await API[url.pathname](req, url);
+      if (!Buffer.isBuffer(out)) return send(res, 200, out);
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
+      return res.end(out);
     }
     if (req.method === 'GET' && FILES[url.pathname]) {
       const [name, type] = FILES[url.pathname];

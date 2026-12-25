@@ -1,4 +1,4 @@
-import { analyse, PACE } from './metrics.js';
+import { analyse, findQuote, PACE } from './metrics.js';
 
 const MAX_SECONDS = 29; // Sarvam's direct API accepts up to 30
 const $ = (s, el = document) => el.querySelector(s);
@@ -15,14 +15,25 @@ let topic = 0;
 let live = null; // { recorder, stream, timer, button, label }
 let busy = false;
 let audioUrl = null;
+let thought = ''; // what you meant, in English, for the current topic
+let take = null; // the latest take, with its coaching
+let run = 0; // goes up with every take, so late replies for an old one are ignored
+
+// Fixed, checked lines: the coach's Marathi is never left to a model.
+const WELCOME = 'तू बोल बिनधास्त, मी आहे ना!';
+const OPENERS = ['छान प्रयत्न!', 'मस्त, ऐकलं मी!', 'बरं, ऐकलं मी!'];
+const RETRY = 'चल, पुन्हा एकदा!';
+const LATE_SECONDS = 6;
 
 const showTopic = () => { $('#topic').textContent = TOPICS[topic]; };
 showTopic();
-$('#next').onclick = () => { topic = (topic + 1) % TOPICS.length; showTopic(); };
+$('#next').onclick = () => { topic = (topic + 1) % TOPICS.length; showTopic(); thought = ''; $('.think .out').hidden = true; stopVoice(); };
+$('#hearTopic').onclick = () => say([[WELCOME, 'mr-IN'], [TOPICS[topic], 'en-IN']], { status: $('#topicStatus') });
 
 function refreshButtons() {
   for (const b of document.querySelectorAll('.rec')) b.disabled = busy || (live !== null && live.button !== b);
-  $('#sample').disabled = busy || live !== null;
+  // The coach stays quiet while you record, so the microphone hears only you.
+  for (const id of ['#sample', '#hearTopic', '#next', '#hearCoach', '#hearClearer', '#hearSlow']) $(id).disabled = busy || live !== null;
 }
 
 for (const step of document.querySelectorAll('.step')) {
@@ -32,6 +43,8 @@ for (const step of document.querySelectorAll('.step')) {
 async function start(step) {
   const button = $('.rec', step);
   const status = $('.status', step);
+  stopVoice(); // or the microphone would record the coach
+  run += 1;
   busy = true; refreshButtons();
   status.textContent = 'Waiting for your microphone';
   let stream;
@@ -97,9 +110,11 @@ async function finish(step, recording) {
       $('#original').textContent = data.original;
       $('#original').lang = $('#lang').value;
       $('#translated').textContent = data.english;
+      thought = data.english;
       $('.out', step).hidden = false;
     } else {
       showResult(data, false);
+      askCoach(data.transcript);
     }
     status.textContent = '';
   } catch (e) {
@@ -132,12 +147,116 @@ async function toWav(blob) {
   return new Blob([v.buffer], { type: 'audio/wav' });
 }
 
+// ---------- the coach ----------
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json()).error);
+  return res;
+}
+const explain = (e) => (e instanceof TypeError ? 'Could not reach the app. Is the server still running?' : e.message);
+
+async function askCoach(transcript) {
+  const mine = run;
+  const { words, wpm } = analyse(take.words);
+  $('#feedback').hidden = true; $('#askAgain').hidden = true;
+  $('#opener').textContent = ''; $('#voiceStatus').textContent = '';
+  if (wpm === null) { $('#coachStatus').textContent = 'Speak for at least 10 seconds and I can coach what you said.'; return; }
+  $('#coachStatus').textContent = 'Your coach is thinking about what you said';
+  try {
+    const f = await (await post('/api/coach', { topic: take.topic, transcript, thought: take.thought })).json();
+    if (mine !== run) return;
+    showCoach(f, words, OPENERS[run % OPENERS.length]);
+    if ($('#auto').checked) speakFeedback();
+  } catch (e) {
+    if (mine !== run) return;
+    $('#coachStatus').textContent = explain(e);
+    $('#askAgain').hidden = false;
+    $('#askAgain').onclick = () => askCoach(transcript);
+  }
+}
+
+function showCoach(f, words, opener) {
+  take.feedback = f; take.opener = opener;
+  $('#coachStatus').textContent = '';
+  $('#opener').textContent = opener;
+  $('#strength').textContent = f.strength;
+  $('#fix').textContent = f.fix;
+  $('#leftOut').textContent = f.leftOut ? `From your first thought, you left out: ${f.leftOut}` : '';
+  $('#clearer').textContent = f.clearer;
+  const at = findQuote(words, f.mainPointQuote);
+  const reason = findQuote(words, f.reasonQuote);
+  const late = at !== null && at > LATE_SECONDS;
+  // A quote we cannot find proves nothing either way, so that check is left out.
+  const checks = [
+    at === null ? !f.mainPointQuote && [false, 'Main point not clear', 'Say it in your first sentence.']
+      : [!late, late ? `Main point after ${Math.round(at)} seconds` : 'Main point came early', `“${f.mainPointQuote}”`],
+    reason === null ? !f.reasonQuote && [false, 'No clear reason', 'Add one “because”.'] : [true, 'You gave a reason', `“${f.reasonQuote}”`],
+    f.finished ? [true, 'Clear ending', 'You finished the thought.'] : [false, 'It trailed off', 'Decide your last sentence first.'],
+  ].filter(Boolean);
+  $('#checks').replaceChildren(...checks.map(([ok, title, note]) => {
+    const li = document.createElement('li'); li.className = ok ? 'ok' : 'miss';
+    const strong = document.createElement('strong'); strong.textContent = `${ok ? '✓' : '✗'} ${title}`;
+    const span = document.createElement('span'); span.textContent = note;
+    li.append(strong, span); return li;
+  }));
+  $('#feedback').hidden = false;
+}
+
+// ---------- the coach's voice ----------
+const player = new Audio();
+let voiceRun = 0;
+function stopVoice() {
+  voiceRun += 1; player.pause();
+  $('#voiceStatus').textContent = ''; $('#topicStatus').textContent = '';
+}
+
+// Each language goes in its own request, in the same voice, so both are pronounced properly.
+async function say(lines, { slow = false, status = $('#voiceStatus') } = {}) {
+  stopVoice();
+  const mine = voiceRun;
+  status.textContent = 'Getting the voice ready';
+  try {
+    const clips = await Promise.all(lines.map(async ([text, language]) => (await post('/api/speak', { text, language, slow })).blob()));
+    for (const clip of clips) {
+      if (mine !== voiceRun) return;
+      status.textContent = 'Speaking';
+      const src = URL.createObjectURL(clip);
+      try {
+        player.src = src;
+        await new Promise((done, fail) => {
+          player.onended = done; player.onpause = () => { if (mine !== voiceRun) done(); };
+          player.onerror = () => fail(new Error('This browser could not play the voice. Try Chrome.'));
+          player.play().catch(fail);
+        });
+      } finally { URL.revokeObjectURL(src); }
+    }
+    if (mine === voiceRun) status.textContent = '';
+  } catch (e) {
+    if (mine !== voiceRun) return;
+    status.textContent = e.name === 'NotAllowedError' ? 'Your browser blocked the sound. Press the button to hear it.' : explain(e);
+  }
+}
+
+function speakFeedback() {
+  const f = take.feedback;
+  say([[take.opener, 'mr-IN'], [`${f.strength} ${f.fix}`, 'en-IN'], [RETRY, 'mr-IN']]);
+}
+$('#hearCoach').onclick = speakFeedback;
+$('#hearClearer').onclick = () => say([[take.feedback.clearer, 'en-IN']]);
+$('#hearSlow').onclick = () => say([[take.feedback.clearer, 'en-IN']], { slow: true });
+$('#again').onclick = () => {
+  stopVoice();
+  $('.speak').scrollIntoView({ block: 'center' });
+  $('.speak .rec').focus({ preventScroll: true });
+};
+
 function showResult({ transcript, words }, isSample) {
   const m = analyse(words);
   if (!m) {
     throw new Error(transcript ? 'Sarvam returned the words without timing, so there is nothing to measure. Record again.'
       : 'No speech heard. Move closer to the microphone and record again.');
   }
+  take = { words, topic: TOPICS[topic], thought };
   $('#sampleNote').hidden = !isSample;
   $('#tip').textContent = m.tip;
   const pace = m.wpm === null ? 'too short to measure'
@@ -183,5 +302,16 @@ $('#sample').onclick = () => {
     const len = 0.16 + part.length * 0.035;
     words.push({ text: part, start: t, end: t + len }); t += len + 0.06;
   }
+  stopVoice(); run += 1;
   showResult({ transcript: 'sample', words }, true);
+  $('#askAgain').hidden = true;
+  showCoach({
+    mainPointQuote: 'I decided to move our launch by one week',
+    reasonQuote: 'because the the testing was not complete',
+    finished: true,
+    strength: 'You named your decision straight away, so I knew what this was about.',
+    fix: 'End on your belief: a late launch is better than a broken one. Drop “I felt that like” and just say it.',
+    leftOut: '',
+    clearer: 'I decided to move our launch by one week. The testing was not complete. A late launch is better than a broken one.',
+  }, analyse(words).words, OPENERS[0]);
 };

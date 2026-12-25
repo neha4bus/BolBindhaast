@@ -10,6 +10,16 @@ const OK_TWICE = new Set(['that', 'had', 'very', 'no', 'yes', 'really', 'bye']);
 
 const clean = (t) => String(t).toLowerCase().replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
 
+// Seconds from the first word to a quoted phrase, or null if those words were never said.
+// This is how the app checks the coach: a quote that is not in the recording is not shown.
+export function findQuote(words, quote) {
+  const said = words.filter((w) => w.kind !== 'filler');
+  const want = String(quote || '').split(/\s+/).map(clean).filter((k) => k && !FILLER.test(k));
+  if (!want.length) return null;
+  const i = said.findIndex((_, n) => want.every((k, j) => said[n + j]?.key === k));
+  return i < 0 ? null : Math.max(0, said[i].start - words[0].start);
+}
+
 export function analyse(rawWords) {
   const words = (rawWords || [])
     .filter((w) => w && clean(w.text) && Number.isFinite(w.start) && Number.isFinite(w.end))

@@ -20,7 +20,9 @@
   <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
   <section class="topic">
     <h1 id="topic"></h1>
+    <button id="hearTopic" class="plain">Ask me aloud</button>
     <button id="next" class="plain">Give me another topic</button>
+    <p id="topicStatus" class="status" role="status"></p>
   </section>
 
   <div class="steps">
@@ -51,6 +53,32 @@
 
   <section id="result" hidden tabindex="-1" aria-label="Your result">
     <p id="sampleNote" hidden>This is a made-up sample, not your voice.</p>
+    <div id="coach">
+      <p id="opener" lang="mr"></p>
+      <p id="coachStatus" role="status"></p>
+      <button id="askAgain" class="plain" hidden>Ask the coach again</button>
+      <div id="feedback" hidden>
+        <p id="strength"></p>
+        <p id="fix"></p>
+        <p id="leftOut"></p>
+        <ul id="checks"></ul>
+        <div class="controls">
+          <button id="hearCoach" class="solid">Hear your coach</button>
+          <label><input type="checkbox" id="auto" checked> Speak after each take</label>
+        </div>
+        <div class="clearer">
+          <h2>Your answer, clearer</h2>
+          <p id="clearer"></p>
+          <div class="controls">
+            <button id="hearClearer" class="solid">Hear it</button>
+            <button id="hearSlow" class="plain">Hear it slowly</button>
+          </div>
+        </div>
+        <button id="again" class="plain"><span lang="mr">चल, पुन्हा एकदा!</span> Try it again</button>
+      </div>
+      <p id="voiceStatus" role="status"></p>
+    </div>
+    <h2>How you sounded</h2>
     <p id="tip"></p>
     <dl id="numbers"></dl>
     <h2>What you said, with the silences</h2>
