@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BolBindhaast</title>
-<meta name="description" content="Think in Marathi, speak clearly in English.">
+<meta name="description" content="Impromptu English speaking practice for people who think in Marathi.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,22 +19,30 @@
 <main>
   <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
   <section class="topic">
-    <h1 id="topic"></h1>
-    <button id="hearTopic" class="plain">Ask me aloud</button>
-    <button id="next" class="plain">Give me another topic</button>
+    <h1 id="topic">One surprise topic. Two minutes. Your voice.</h1>
+    <div class="controls">
+      <button id="draw" class="solid big">Draw my topic</button>
+      <label>or choose <select id="pick" aria-label="Choose a topic"><option value="">a topic</option></select></label>
+    </div>
+    <div class="controls settings">
+      <label>Speak for <select id="length">
+        <option value="full">1 to 2 minutes</option><option value="warmup">30 seconds, warm-up</option></select></label>
+      <label><input type="checkbox" id="auto" checked> Coach speaks aloud</label>
+    </div>
     <p id="topicStatus" class="status" role="status"></p>
   </section>
 
-  <div class="steps">
+  <div class="steps" hidden>
     <section class="step think" data-step="think">
-      <h2>1. Think aloud in <select id="lang" aria-label="Language you think in">
+      <h2>Stuck? Think aloud in <select id="lang" aria-label="Language you think in">
         <option value="mr-IN" selected>Marathi</option><option value="hi-IN">Hindi</option>
         <option value="gu-IN">Gujarati</option><option value="kn-IN">Kannada</option>
         <option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option>
         <option value="bn-IN">Bengali</option></select></h2>
-      <p class="hint">Say it as messily as you like. Mixing in English is fine.</p>
+      <p class="hint">Optional. It pauses the countdown and shows your thought in English.</p>
       <button class="rec">Record my thought</button>
       <p class="status" role="status"></p>
+      <button class="resend plain" hidden>Send it again</button>
       <div class="out" hidden>
         <p id="original"></p>
         <h3>In English</h3>
@@ -42,16 +50,20 @@
       </div>
     </section>
 
-    <section class="step speak" data-step="english">
-      <h2>2. Now say it in English</h2>
-      <p class="hint">One take, up to 29 seconds. You can skip step 1.</p>
-      <button class="rec">Record in English</button>
+    <section class="step speak" data-step="english" data-light="none">
+      <h2>Stand up and speak in English</h2>
+      <p class="hint" id="aim"></p>
+      <p id="clock" aria-hidden="true">0:00</p>
+      <p id="signal" role="status"></p>
+      <button class="rec">Start speaking</button>
+      <button id="hold" class="plain" hidden>I need more time</button>
       <p class="status" role="status"></p>
+      <button class="resend plain" hidden>Send it again</button>
       <audio controls hidden></audio>
     </section>
   </div>
 
-  <section id="result" hidden tabindex="-1" aria-label="Your result">
+  <section id="result" hidden tabindex="-1" aria-label="Your evaluation">
     <p id="sampleNote" hidden>This is a made-up sample, not your voice.</p>
     <div id="coach">
       <p id="opener" lang="mr"></p>
@@ -63,18 +75,21 @@
         <p id="leftOut"></p>
         <ul id="checks"></ul>
         <div class="controls">
-          <button id="hearCoach" class="solid">Hear your coach</button>
-          <label><input type="checkbox" id="auto" checked> Speak after each take</label>
+          <button id="hearCoach" class="solid">Hear your evaluation</button>
+          <button id="again" class="plain"><span lang="mr">चल, पुन्हा एकदा!</span> Same topic again</button>
+        </div>
+        <div id="phrases" hidden>
+          <h2>Say it better</h2>
+          <ul></ul>
         </div>
         <div class="clearer">
-          <h2>Your answer, clearer</h2>
+          <h2>Your speech, clearer</h2>
           <p id="clearer"></p>
           <div class="controls">
             <button id="hearClearer" class="solid">Hear it</button>
             <button id="hearSlow" class="plain">Hear it slowly</button>
           </div>
         </div>
-        <button id="again" class="plain"><span lang="mr">चल, पुन्हा एकदा!</span> Try it again</button>
       </div>
       <p id="voiceStatus" role="status"></p>
     </div>
@@ -89,6 +104,16 @@
       <li><mark class="maybe">like</mark> possible filler, you decide</li>
       <li><span class="gap" style="width:2.6rem">0.9s</span> pause</li>
     </ul>
+  </section>
+
+  <section id="progress" hidden>
+    <h2>Your practice</h2>
+    <p id="trend"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Topic</th><th>Time</th><th>Fillers a minute</th><th>Words a minute</th><th>Main point at</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <button id="forget" class="plain">Clear my practice history</button>
   </section>
 </main>
 <script type="module" src="/app.js"></script>

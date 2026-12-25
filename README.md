@@ -2,22 +2,28 @@
 
 **तू बोल बिनधास्त, मी आहे ना!** (Speak fearlessly, I'm here!)
 
-Think in Marathi, speak clearly in English.
+Impromptu English speaking practice for people who think in Marathi. It works like the table topics round at a public speaking club, with a private coach. Built for the Sarvam Year-End Hackathon, "Learn a New Skill" track.
 
-A 30-second speaking coach for people whose ideas arrive in one language and have to leave in another. Built for the Sarvam Year-End Hackathon, "Learn a New Skill" track.
+## How a round works
 
-1. Think aloud in Marathi, as messily as you like, and see it in English.
-2. Say it in English in one take.
-3. Your coach tells you what worked and the one thing to fix, aloud, in English with a little Marathi warmth.
-4. Hear your own answer said more clearly, then try again.
-5. See your fillers, long pauses, pace and repeated words, drawn into your own transcript.
+1. **Draw a topic** you haven't prepared. The coach reads it aloud.
+2. **Think for 15 seconds.** Stuck? Think aloud in Marathi and see your thought in English.
+3. **Speak for 1 to 2 minutes** (or a 30-second warm-up). The panel turns green, yellow, then red, like a timekeeper's lights.
+4. **Hear your evaluation:** one strength, one fix, two phrases to say better, and your own speech said more clearly.
+5. **See the numbers:** time, fillers, long pauses, pace and repeats, drawn into your transcript.
+6. **Try again** and watch your progress.
+
+| Lights | Green | Yellow | Red | Stops |
+|---|---|---|---|---|
+| 1 to 2 minutes | 1:00 | 1:30 | 2:00 | 2:30 |
+| Warm-up | 0:20 | 0:25 | 0:30 | 0:40 |
 
 ## Run it
 
 You need Node.js 18 or newer and a Sarvam API key. There is nothing to install.
 
 1. Copy `.env.example` to `.env` and paste your key after `SARVAM_API_KEY=`.
-2. Run `npm start`.
+2. Run `node server.js`.
 3. Open http://localhost:3000 and allow the microphone.
 
 Run the tests with `npm test`.
@@ -26,32 +32,28 @@ Run the tests with `npm test`.
 
 | Step | Sarvam product | Why |
 |---|---|---|
-| Marathi thought | Saaras v4 `codemix` | Shows what you said, with English words kept in English |
-| Marathi thought | Saaras v4 `translate` | Gives you the English meaning |
-| English take | Saaras v4 `verbatim` with word timestamps | Keeps fillers, and times each word |
-| Coaching | Sarvam 105B with structured output | Finds your main point and reason, picks one fix, rewrites your answer |
-| Coach's voice | Bulbul v4 Flash | Speaks the topic, the coaching and the clearer answer |
+| Marathi thought | Saaras v4 `codemix` and `translate` | Shows your words, and what they mean in English |
+| English speech | Saaras v4 `verbatim` with word timestamps | Keeps fillers, and times each word |
+| Evaluation | Sarvam 105B with structured output | Finds your main point and support, picks one fix, rewrites your speech |
+| Coach's voice | Bulbul v4 Flash | Speaks the topic, the evaluation and the clearer speech |
 
-Each thought makes two API requests. Each English take makes one transcription request, one coaching request (two if the first reply is unusable) and up to three voice requests. Repeated voice lines are cached until the server restarts.
+Direct transcription takes up to 30 seconds, so a longer speech is cut at its quietest moments, sent in pieces and put back on one timeline. A 2-minute speech makes about 5 transcription requests, 1 or 2 coaching requests and up to 3 voice requests.
 
 ## Keeping the coach honest
 
-- It must quote your exact words. The app looks for each quote in your recording and ignores any it cannot find.
-- "Main point after 9 seconds" comes from the word timings, not from the model.
-- It is told not to add facts to your clearer answer, but check it: a model can still slip.
+- Fillers, pauses, pace and time are calculated in `public/metrics.js`, not guessed by a model.
+- The coach must quote your exact words. A quote the app cannot find in your recording is not shown.
+- "Main point after 20 seconds" comes from the word timings.
+- It is told not to add facts to your clearer speech, but check it: a model can still slip.
+- It is told that Indian English is correct English. There is no accent score.
 - The Marathi lines are written by hand, not generated.
 
-## How the numbers work
+"Like", "so" and "you know" are marked but not counted as fillers. A long pause is 0.7 seconds or more. The 110 to 165 words a minute range is a rule of thumb.
 
-They are calculated in `public/metrics.js`, not guessed by a language model.
+## Privacy
 
-- **Fillers:** um, uh, er, hmm, ah, mhanje, matlab.
-- **Possible fillers:** "like", "so", "you know" and similar. Marked but not counted, because they are often normal words.
-- **Long pause:** 0.7 seconds or more between two words.
-- **Pace:** non-filler words divided by the time from first word to last, pauses included. The 110 to 165 range is a rule of thumb.
+The app saves no recordings or transcripts. Your audio, transcripts and the coach's text are sent to Sarvam for processing. Practice history (topics and numbers only) stays in your browser, and you can clear it.
 
 ## Before you deploy
 
 The server listens only on your computer by default. Set `HOST=0.0.0.0` to deploy, and use HTTPS, which browsers require for the microphone. There is no login or rate limit yet, so anyone with the link can spend your Sarvam credits.
-
-The app saves no recordings. Your audio, transcripts and the coach's text are sent to Sarvam for processing.

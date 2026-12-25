@@ -25,6 +25,8 @@ const THINK_LANGS = new Set(['mr-IN', 'hi-IN', 'gu-IN', 'kn-IN', 'ta-IN', 'te-IN
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/audio.js': ['audio.js', 'text/javascript; charset=utf-8'],
+  '/topics.js': ['topics.js', 'text/javascript; charset=utf-8'],
   '/metrics.js': ['metrics.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
@@ -120,7 +122,7 @@ const field = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 async function coach(req) {
   const data = await readJson(req);
-  const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 2000), thought: field(data.thought, 2000) };
+  const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 5000), thought: field(data.thought, 2000), aim: field(data.aim, 60) };
   if (!input.transcript) throw new AppError(400, 'There is no answer to coach yet. Record one in English.');
   // A little reasoning first. If that reply is unusable, ask once more with reasoning off.
   for (const reasoning_effort of ['low', null]) {
@@ -142,7 +144,7 @@ async function coach(req) {
 const spoken = new Map(); // recent clips, so repeated lines are not paid for twice
 async function speak(req) {
   const data = await readJson(req);
-  const text = field(data.text, 900);
+  const text = field(data.text, 1200);
   const language_code = data.language === 'mr-IN' ? 'mr-IN' : 'en-IN';
   const pace = data.slow === true ? 0.8 : 1;
   if (!text) throw new AppError(400, 'There is nothing to say.');
