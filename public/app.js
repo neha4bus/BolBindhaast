@@ -1,4 +1,5 @@
 import { analyse, findQuote, PACE } from './metrics.js';
+import { compare, fillersPerMinute } from './compare.js';
 import { decode, join, split, wav } from './audio.js';
 import { LENGTHS, light, TOPICS } from './topics.js';
 
@@ -21,7 +22,8 @@ let deck = [];
 let welcomed = false;
 let live = null; // { recorder, button, timer }
 let busy = false;
-let audioUrl = null;
+let takes = []; // every take on the current topic, kept only until the topic changes or the page closes
+let urls = []; // their recordings
 let countdown = null;
 let thought = ''; // what you meant, in English, for the current topic
 let take = null; // the latest take, with its coaching
@@ -43,6 +45,8 @@ showAim();
 async function setTopic(text) {
   stopCountdown(); run += 1;
   topic = text; thought = '';
+  takes = []; urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
+  $('audio', speakStep).hidden = true; $('audio', speakStep).removeAttribute('src');
   $('#topic').textContent = text; $('#pick').value = text; $('#draw').textContent = 'Draw another topic';
   $('.think .out').hidden = true; $('#result').hidden = true; $('.steps').hidden = false;
   document.querySelectorAll('.step .status').forEach((s) => { s.textContent = ''; });
@@ -92,6 +96,7 @@ async function start(step) {
   const status = $('.status', step);
   const limits = length();
   stopCountdown(); stopVoice(); // or the microphone would record the coach
+  document.querySelectorAll('audio').forEach((a) => a.pause());
   run += 1; busy = true; refreshButtons();
   $('.resend', step).hidden = true;
   if (!isThink) resetClock();
@@ -152,12 +157,13 @@ async function finish(step, recording, limits) {
   $('.resend', step).hidden = true;
   status.textContent = 'Listening back to what you said';
   let sent = false;
+  let url = '';
   try {
     if (isThink) $('.out', step).hidden = true;
     else {
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
-      audioUrl = URL.createObjectURL(recording);
-      $('audio', step).src = audioUrl; $('audio', step).hidden = false;
+      url = URL.createObjectURL(recording);
+      urls.push(url);
+      $('audio', step).src = url; $('audio', step).hidden = false;
       $('#result').hidden = true;
     }
     const pcm = await decode(recording);
@@ -176,6 +182,9 @@ async function finish(step, recording, limits) {
       const speech = join(pieces, await Promise.all(pieces.map((p) => sendAudio('/api/english', p.pcm))));
       sent = false;
       showResult({ ...speech, seconds: pcm.length / 16000, limits }, false);
+      take.url = url;
+      if (take.metrics.wpm !== null) takes.push(take);
+      showCompare(takes);
       remember();
       askCoach();
     }
@@ -204,6 +213,7 @@ async function askCoach() {
     const f = await (await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, aim: asked.limits.aim })).json();
     if (mine !== run) return;
     showCoach(f, OPENERS[run % OPENERS.length]);
+    showCompare(takes);
     remember();
     if ($('#auto').checked) speakFeedback();
   } catch (e) {
@@ -227,6 +237,12 @@ function showCoach(f, opener) {
   const reason = findQuote(words, f.reasonQuote);
   const late = at !== null && at > take.limits.lateAfter;
   take.pointAt = at;
+  // null means the coach's quote was not in the recording, so we cannot tell.
+  take.checks = {
+    point: at !== null ? at : f.mainPointQuote ? null : 'missing',
+    reason: reason !== null ? true : f.reasonQuote ? null : false,
+    finished: f.finished,
+  };
   // A quote we cannot find proves nothing either way, so that check is left out.
   const checks = [
     at === null ? !f.mainPointQuote && [false, 'Main point not clear', 'Say it in your first two sentences.']
@@ -285,7 +301,8 @@ async function say(lines, { slow = false, status = $('#voiceStatus') } = {}) {
 
 function speakFeedback() {
   const f = take.feedback;
-  say([[take.opener, 'mr-IN'], [`${f.strength} ${f.fix}`, 'en-IN'], [RETRY, 'mr-IN']]);
+  const change = $('#compare').hidden ? '' : `${$('#headline').textContent} `;
+  say([[take.opener, 'mr-IN'], [`${change}${f.strength} ${f.fix}`, 'en-IN'], [RETRY, 'mr-IN']]);
 }
 $('#hearCoach').onclick = speakFeedback;
 $('#hearClearer').onclick = () => say([[take.feedback.clearer, 'en-IN']]);
@@ -305,7 +322,7 @@ function showResult({ transcript, words, seconds, limits }, isSample) {
     throw new Error(transcript ? 'Sarvam returned the words without timing, so there is nothing to measure. Record again.'
       : 'No speech heard. Move closer to the microphone and record again.');
   }
-  take = { transcript, metrics: m, seconds, limits, topic, thought, pointAt: null, at: Date.now() };
+  take = { transcript, metrics: m, seconds, limits, topic, thought, checks: null, pointAt: null, at: Date.now() };
   $('#sampleNote').hidden = !isSample;
   $('#tip').textContent = m.tip;
   const pace = m.wpm === null ? 'too short to measure'
@@ -322,19 +339,46 @@ function showResult({ transcript, words, seconds, limits }, isSample) {
     const div = el('div', ''); const dt = el('dt', name); dt.append(el('small', note));
     div.append(dt, el('dd', value)); return div;
   }));
-  const ribbon = [];
-  for (const w of m.words) {
-    if (w.pauseBefore) {
-      const gap = el('span', `${w.pauseBefore.toFixed(1)}s`, 'gap');
-      gap.style.width = `${Math.max(2.4, w.pauseBefore * 3)}rem`; // wider = longer silence
-      ribbon.push(gap, ' ');
-    }
-    ribbon.push(w.kind ? el('mark', w.text, w.kind) : w.text, ' ');
-  }
-  $('#ribbon').replaceChildren(...ribbon);
+  $('#ribbon').replaceChildren(...ribbon(m.words));
   $('#result').hidden = false;
   $('#result').focus({ preventScroll: true });
   $('#result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+// Your words, with a gold bar for every long silence.
+function ribbon(words) {
+  const nodes = [];
+  for (const w of words) {
+    if (w.pauseBefore) {
+      const gap = el('span', `${w.pauseBefore.toFixed(1)}s`, 'gap');
+      gap.style.width = `${Math.max(2.4, w.pauseBefore * 3)}rem`; // wider = longer silence
+      nodes.push(gap, ' ');
+    }
+    nodes.push(w.kind ? el('mark', w.text, w.kind) : w.text, ' ');
+  }
+  return nodes;
+}
+
+// ---------- before and after: your first take on this topic against your latest ----------
+const VERDICTS = { better: '✓ Better', worse: '✗ Slipped', same: 'Same' };
+function showCompare(list) {
+  $('#compare').hidden = list.length < 2;
+  $('#compare .pair').replaceChildren(); // also stops an old recording that is playing
+  if (list.length < 2) return;
+  const first = list[0]; const last = list.at(-1);
+  const { rows, headline } = compare(first, last);
+  $('#compareTitle').textContent = `Take 1 and take ${list.length}`;
+  $('#lastName').textContent = `Take ${list.length}`;
+  $('#headline').textContent = headline;
+  $('#compare tbody').replaceChildren(...rows.map((r) => {
+    const tr = el('tr', ''); const name = el('th', r.name); name.scope = 'row';
+    tr.append(name, el('td', r.left), el('td', r.right), el('td', VERDICTS[r.verdict] || '–', r.verdict || '')); return tr;
+  }));
+  $('#compare .pair').append(...[[first, 1], [last, list.length]].map(([t, n]) => {
+    const box = el('div', ''); box.append(el('h3', `Take ${n}`));
+    if (t.url) { const a = el('audio', ''); a.controls = true; a.src = t.url; a.setAttribute('aria-label', `Recording of take ${n}`); box.append(a); }
+    const words = el('p', ''); words.append(...ribbon(t.metrics.words)); box.append(words); return box;
+  }));
 }
 
 // ---------- progress, kept only in this browser: topics and numbers, never your words ----------
@@ -343,7 +387,7 @@ function history() { try { return JSON.parse(localStorage.getItem(STORE)) || [];
 function remember() {
   if (take.metrics.wpm === null) return;
   const row = { at: take.at, topic: take.topic, seconds: take.seconds, wpm: take.metrics.wpm, point: take.pointAt,
-    fillers: take.metrics.fillers / (take.metrics.span / 60) };
+    fillers: fillersPerMinute(take) };
   const rows = [...history().filter((r) => r.at !== row.at), row].slice(-50);
   try { localStorage.setItem(STORE, JSON.stringify(rows)); } catch { /* private window: this visit only */ }
   showProgress(rows);
@@ -366,25 +410,33 @@ $('#forget').onclick = () => { try { localStorage.removeItem(STORE); } catch { /
 showProgress(history());
 
 // ---------- the sample ----------
-$('#sample').onclick = () => {
-  stopCountdown(); stopVoice(); run += 1;
+// Turns "words 0.9 more words" into timed words, with 0.9 seconds of silence in the middle.
+function timed(text) {
   let t = 0.6;
   const words = [];
-  for (const part of 'So um I decided to 0.9 move our launch by one week because uh the the testing was not 1.6 complete and um I felt that like a late launch is better than a broken one'.split(' ')) {
+  for (const part of text.split(' ')) {
     if (/^\d/.test(part)) { t += Number(part); continue; }
     const len = 0.16 + part.length * 0.035;
     words.push({ text: part, start: t, end: t + len }); t += len + 0.06;
   }
-  showResult({ transcript: 'sample', words, seconds: t + 6, limits: LENGTHS.warmup }, true);
+  return words;
+}
+$('#sample').onclick = () => {
+  stopCountdown(); stopVoice(); run += 1;
+  const limits = LENGTHS.warmup;
+  const before = analyse(timed('So um this week we had uh many bugs and 1.4 the the team was tired and um we had meetings and 2.8 uh so then I decided to move our launch by one week and um yeah'));
+  const first = { metrics: before, seconds: 17, limits, checks: { point: findQuote(before.words, 'I decided to move our launch'), reason: false, finished: false } };
+  showResult({ transcript: 'sample', words: timed('I decided to move our launch by one week because the testing was not complete 0.8 We had many bugs and um the team was tired 0.9 One more week gives us time to fix them and I felt that like a late launch is better than a broken one'), seconds: 21, limits }, true);
   $('#askAgain').hidden = true;
   showCoach({
     mainPointQuote: 'I decided to move our launch by one week',
-    reasonQuote: 'because the the testing was not complete',
+    reasonQuote: 'because the testing was not complete',
     finished: true,
-    strength: 'You named your decision straight away, so I knew what this was about.',
+    strength: 'You opened with your decision this time, so I knew what this was about straight away.',
     fix: 'Pause before your last line. “A late launch is better than a broken one” deserves its own moment.',
     leftOut: '',
     phrases: [{ said: 'I felt that like a late launch', better: 'I believe a late launch' }],
-    clearer: 'I decided to move our launch by one week. The testing was not complete. I believe a late launch is better than a broken one.',
+    clearer: 'I decided to move our launch by one week. The testing was not complete, and we had many bugs. I believe a late launch is better than a broken one.',
   }, OPENERS[0]);
+  showCompare([first, take]);
 };

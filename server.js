@@ -27,6 +27,7 @@ const FILES = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/audio.js': ['audio.js', 'text/javascript; charset=utf-8'],
   '/topics.js': ['topics.js', 'text/javascript; charset=utf-8'],
+  '/compare.js': ['compare.js', 'text/javascript; charset=utf-8'],
   '/metrics.js': ['metrics.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };

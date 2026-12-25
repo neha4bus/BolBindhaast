@@ -65,6 +65,16 @@
 
   <section id="result" hidden tabindex="-1" aria-label="Your evaluation">
     <p id="sampleNote" hidden>This is a made-up sample, not your voice.</p>
+    <div id="compare" hidden>
+      <h2 id="compareTitle"></h2>
+      <p id="headline"></p>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th>Take 1</th><th id="lastName"></th><th>Change</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="pair"></div>
+      <p class="note">Main point, reason and ending are your coach’s reading. The rest is measured.</p>
+    </div>
     <div id="coach">
       <p id="opener" lang="mr"></p>
       <p id="coachStatus" role="status"></p>

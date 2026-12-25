@@ -11,7 +11,7 @@ Impromptu English speaking practice for people who think in Marathi. It works li
 3. **Speak for 1 to 2 minutes** (or a 30-second warm-up). The panel turns green, yellow, then red, like a timekeeper's lights.
 4. **Hear your evaluation:** one strength, one fix, two phrases to say better, and your own speech said more clearly.
 5. **See the numbers:** time, fillers, long pauses, pace and repeats, drawn into your transcript.
-6. **Try again** and watch your progress.
+6. **Try the same topic again** and see take 1 against your latest take: what got better, what slipped, both transcripts and both recordings.
 
 | Lights | Green | Yellow | Red | Stops |
 |---|---|---|---|---|
@@ -44,6 +44,7 @@ Direct transcription takes up to 30 seconds, so a longer speech is cut at its qu
 - Fillers, pauses, pace and time are calculated in `public/metrics.js`, not guessed by a model.
 - The coach must quote your exact words. A quote the app cannot find in your recording is not shown.
 - "Main point after 20 seconds" comes from the word timings.
+- Before and after: small changes count as "same", and anything that got worse is shown.
 - It is told not to add facts to your clearer speech, but check it: a model can still slip.
 - It is told that Indian English is correct English. There is no accent score.
 - The Marathi lines are written by hand, not generated.
@@ -52,7 +53,7 @@ Direct transcription takes up to 30 seconds, so a longer speech is cut at its qu
 
 ## Privacy
 
-The app saves no recordings or transcripts. Your audio, transcripts and the coach's text are sent to Sarvam for processing. Practice history (topics and numbers only) stays in your browser, and you can clear it.
+The app saves no recordings or transcripts. Takes on the current topic stay in the open page, so you can compare them, and are gone when you change topic or close it. Your audio, transcripts and the coach's text are sent to Sarvam for processing. Practice history (topics and numbers only) stays in your browser, and you can clear it.
 
 ## Before you deploy
 
