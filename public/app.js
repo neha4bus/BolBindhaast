@@ -4,6 +4,7 @@ const MAX_SECONDS = 29; // Sarvam's direct API accepts up to 30
 const $ = (s, el = document) => el.querySelector(s);
 const TOPICS = [
   'Explain a decision you made this week.',
+  'Tell me about yourself.',
   'What does your job involve? Tell a ten-year-old.',
   'Disagree with something your team believes.',
   'Describe a problem and what you would do first.',
