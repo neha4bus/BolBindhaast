@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BolBindhaast</title>
+<meta name="description" content="Think in Marathi, speak clearly in English.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <p class="brand">BolBindhaast <span lang="mr">बोल बिनधास्त</span></p>
+  <button id="sample" class="plain">See a sample result</button>
+</header>
+<main>
+  <section class="topic">
+    <h1 id="topic"></h1>
+    <button id="next" class="plain">Give me another topic</button>
+  </section>
+
+  <div class="steps">
+    <section class="step think" data-step="think">
+      <h2>1. Think aloud in <select id="lang" aria-label="Language you think in">
+        <option value="mr-IN" selected>Marathi</option><option value="hi-IN">Hindi</option>
+        <option value="gu-IN">Gujarati</option><option value="kn-IN">Kannada</option>
+        <option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option>
+        <option value="bn-IN">Bengali</option></select></h2>
+      <p class="hint">Say it as messily as you like. Mixing in English is fine.</p>
+      <button class="rec">Record my thought</button>
+      <p class="status" role="status"></p>
+      <div class="out" hidden>
+        <p id="original"></p>
+        <h3>In English</h3>
+        <p id="translated"></p>
+      </div>
+    </section>
+
+    <section class="step speak" data-step="english">
+      <h2>2. Now say it in English</h2>
+      <p class="hint">One take, up to 29 seconds. You can skip step 1.</p>
+      <button class="rec">Record in English</button>
+      <p class="status" role="status"></p>
+      <audio controls hidden></audio>
+    </section>
+  </div>
+
+  <section id="result" hidden tabindex="-1" aria-label="Your result">
+    <p id="sampleNote" hidden>This is a made-up sample, not your voice.</p>
+    <p id="tip"></p>
+    <dl id="numbers"></dl>
+    <h2>What you said, with the silences</h2>
+    <p id="ribbon"></p>
+    <ul class="key">
+      <li><mark class="filler">um</mark> filler</li>
+      <li><mark class="repeat">word</mark> repeated</li>
+      <li><mark class="maybe">like</mark> possible filler, you decide</li>
+      <li><span class="gap" style="width:2.6rem">0.9s</span> pause</li>
+    </ul>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
