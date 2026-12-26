@@ -12,8 +12,10 @@ Impromptu English speaking practice for people who think in Marathi. It works li
 2. **Think for 15 seconds.** Stuck? Think aloud in Marathi and see your thought in English.
 3. **Speak for 1 to 2 minutes** (or a 30-second warm-up). The panel turns green, yellow, then red, like a timekeeper's lights.
 4. **Hear your evaluation:** one strength, one fix, two phrases to say better, and your own speech said more clearly.
-5. **See the numbers:** time, fillers, long pauses, pace and repeats, drawn into your transcript.
-6. **Try the same topic again** and see take 1 against your latest take: what got better, what slipped, both transcripts and both recordings.
+5. **See what got lost:** if you thought aloud first, a map joins each Marathi idea to the English words that carried it, and shows the ones that never arrived.
+6. **See your voice:** a timeline of your speech with every pause, filler and your main point. Press it to hear that moment.
+7. **See the numbers:** time, fillers, long pauses, pace and repeats, drawn into your transcript.
+8. **Try the same topic again** and see take 1 against your latest take: what got better, what slipped, both transcripts and both recordings.
 
 | Lights | Green | Yellow | Red | Stops |
 |---|---|---|---|---|
@@ -46,6 +48,7 @@ Direct transcription takes up to 30 seconds, so a longer speech is cut at its qu
 - Fillers, pauses, pace and time are calculated in `public/metrics.js`, not guessed by a model.
 - The coach must quote your exact words. A quote the app cannot find in your recording is not shown.
 - "Main point after 20 seconds" comes from the word timings.
+- What got lost: each idea must be found in your own thought, or it is dropped. A match that cannot be found in your speech is marked "could not check", never "lost".
 - Before and after: small changes count as "same", and anything that got worse is shown.
 - It is told not to add facts to your clearer speech, but check it: a model can still slip.
 - It is told that Indian English is correct English. There is no accent score.

@@ -50,6 +50,9 @@ const FILES = {
   '/audio.js': ['audio.js', 'text/javascript; charset=utf-8'],
   '/topics.js': ['topics.js', 'text/javascript; charset=utf-8'],
   '/compare.js': ['compare.js', 'text/javascript; charset=utf-8'],
+  '/ideas.js': ['ideas.js', 'text/javascript; charset=utf-8'],
+  '/timeline.js': ['timeline.js', 'text/javascript; charset=utf-8'],
+  '/myna.js': ['myna.js', 'text/javascript; charset=utf-8'],
   '/metrics.js': ['metrics.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
@@ -160,7 +163,10 @@ const field = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 async function coach(req) {
   const data = await readJson(req);
-  const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 5000), thought: field(data.thought, 2000), aim: field(data.aim, 60) };
+  const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 5000), thought: field(data.thought, 2000), aim: field(data.aim, 60),
+    original: field(data.original, 2000),
+    knownIdeas: (Array.isArray(data.knownIdeas) ? data.knownIdeas : []).slice(0, 5)
+      .map((i) => ({ idea: field(i?.idea, 100), own_words: field(i?.own, 150), thought_quote: field(i?.thoughtQuote, 150) })).filter((i) => i.idea) };
   if (!input.transcript) throw new AppError(400, 'There is no answer to coach yet. Record one in English.');
   limits.coachSpeech(field(data.speech, 60), visitor(req));
   const strict = { type: 'json_schema', json_schema: { name: 'coach_feedback', strict: true, schema: SCHEMA } };

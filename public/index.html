@@ -17,7 +17,10 @@
   <button id="sample" class="plain">See a sample result</button>
 </header>
 <main>
-  <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
+  <div class="hello">
+    <div id="mynaHello"></div>
+    <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
+  </div>
   <section class="topic">
     <h1 id="topic">One surprise topic. Two minutes. Your voice.</h1>
     <div class="controls">
@@ -78,14 +81,23 @@
       <p class="note">Main point, reason and ending are your coach’s reading. The rest is measured.</p>
     </div>
     <div id="coach">
-      <p id="opener" lang="mr"></p>
-      <p id="coachStatus" role="status"></p>
+      <div class="coach-top">
+        <div id="mynaCoach"></div>
+        <div><p id="opener" lang="mr"></p>
+        <p id="coachStatus" role="status"></p></div>
+      </div>
       <button id="askAgain" class="plain" hidden>Ask the coach again</button>
       <div id="feedback" hidden>
         <p id="strength"></p>
         <p id="fix"></p>
         <p id="leftOut"></p>
         <ul id="checks"></ul>
+        <div id="lost" hidden>
+          <h2>What got lost</h2>
+          <p id="lostLine"></p>
+          <div id="ideas"></div>
+        </div>
+        <p id="lostHint" hidden>Next time, think aloud first. I will show you which of your ideas reach English.</p>
         <div class="controls">
           <button id="hearCoach" class="solid">Hear your evaluation</button>
           <button id="again" class="plain"><span lang="mr">चल, पुन्हा एकदा!</span> Same topic again</button>
@@ -107,6 +119,8 @@
     </div>
     <h2>How you sounded</h2>
     <p id="tip"></p>
+    <div id="timeline" class="timeline"></div>
+    <p class="note" id="timelineHint">Press anywhere on the picture to hear that moment.</p>
     <dl id="numbers"></dl>
     <h2>What you said, with the silences</h2>
     <p id="ribbon"></p>

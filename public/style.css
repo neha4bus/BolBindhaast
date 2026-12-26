@@ -11,7 +11,39 @@ h1, h2, .brand, dd { font-family: "Baloo 2", Mukta, "Noto Sans Devanagari", sans
 h1 { font-size: clamp(2.2rem, 6vw, 4.25rem); line-height: 1.08; font-weight: 700; margin: 0 0 1.5rem; max-width: 20ch; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 700; margin: 0 0 .4rem; }
 h3 { font-size: 1rem; margin: 1rem 0 0; }
-.tagline { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; }
+.hello { display: flex; align-items: center; gap: 1.75rem; margin-top: clamp(1rem, 3vw, 2rem); }
+.myna { flex: none; } .myna svg { display: block; width: 100%; height: auto; overflow: visible; }
+#mynaHello { width: clamp(6.5rem, 17vw, 11rem); } #mynaCoach { width: 7rem; }
+.tagline { position: relative; margin: 0; padding: 1rem 1.5rem; border: 3px solid var(--peacock); border-radius: 1.5rem; }
+.tagline::before { content: ""; position: absolute; left: -.8rem; top: 50%; width: 1.3rem; height: 1.3rem; background: var(--paper); border: solid var(--peacock); border-width: 0 0 3px 3px; transform: translateY(-50%) rotate(45deg); }
+.coach-top { display: flex; align-items: center; gap: 1.25rem; min-height: 7rem; }
+.m-head { transform-origin: 124px 74px; transition: transform .35s; } .m-low { transform-origin: 156px 62px; } .m-wing { transform-origin: 88px 74px; transition: transform .3s; } .m-eye { transition: transform .3s; } .m-dots { opacity: 0; transition: opacity .3s; }
+[data-mood="listening"] .m-head { transform: rotate(11deg); }
+[data-mood="thinking"] .m-head { transform: rotate(-7deg); } [data-mood="thinking"] .m-eye { transform: translate(-1px, -4px); } [data-mood="thinking"] .m-dots { opacity: 1; }
+[data-mood="speaking"] .m-low { animation: talk .32s ease-in-out infinite alternate; }
+[data-mood="happy"] .m-wing { animation: flap .22s ease-in-out 8 alternate; }
+@keyframes talk { from { transform: none; } to { transform: rotate(17deg); } }
+@keyframes flap { from { transform: none; } to { transform: rotate(48deg); } }
+@media (prefers-reduced-motion: reduce) { .m-low, .m-wing { animation: none !important; } [data-mood="speaking"] .m-low { transform: rotate(13deg); } [data-mood="happy"] .m-wing { transform: rotate(40deg); } }
+#lost { margin: 2.25rem 0; } #lostLine { font-size: 1.35rem; font-weight: 600; margin: 0 0 1.25rem; }
+#ideas { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(3rem, 14vw, 9rem); }
+#ideas > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#ideas > div { min-width: 0; } #ideas h3 { margin: 0 0 .6rem; }
+#ideas ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+#ideas li { padding: .6rem .8rem; background: var(--mist); overflow-wrap: anywhere; line-height: 1.35; }
+#ideas li strong, #ideas li span, #ideas li em { display: block; } #ideas li em { font-style: normal; font-weight: 600; font-size: 1rem; color: var(--peacock); }
+#ideas li.lost { background: var(--paper); outline: 2px dashed var(--rani); outline-offset: -2px; } #ideas li.lost em { color: var(--rani); }
+#ideas li.unsure, #ideas li.none { background: #eee; } #ideas li.unsure em { color: var(--ink); }
+#ideas path { fill: none; stroke: var(--peacock); stroke-width: 3; } #ideas circle { fill: var(--peacock); }
+#ideas path.lost { stroke: var(--rani); stroke-dasharray: 3 7; stroke-linecap: round; } #ideas circle.lost { fill: var(--paper); stroke: var(--rani); stroke-width: 3; }
+#ideas path.unsure { stroke: #777; stroke-dasharray: 8 6; } #ideas circle.unsure { fill: #777; }
+.timeline { position: relative; min-height: 150px; } .timeline svg { display: block; width: 100%; } .playable { cursor: pointer; }
+.timeline text { font-family: Mukta, sans-serif; font-size: 14px; fill: var(--ink); } .timeline .tl-word { font-weight: 600; }
+.tl-base { stroke: #b9cfc9; } .tl-voice { fill: #3fae9b; } .tl-pause { fill: var(--zari); } .tl-filler { fill: var(--rani); stroke: var(--paper); stroke-width: 2; }
+.tl-flag { stroke: var(--ink); stroke-width: 2; } .tl-tag { fill: var(--ink); } .timeline .tl-tagtext { fill: #fff; font-weight: 600; } .tl-head { stroke: var(--rani); stroke-width: 2; }
+.tl-tip { position: absolute; top: -1.4rem; transform: translateX(-50%); margin: 0; padding: .1rem .6rem; background: var(--ink); color: #fff; font-size: 1rem; white-space: nowrap; pointer-events: none; }
+#timeline { margin-bottom: 1.75rem; }
+#timelineHint { margin: -1rem 0 2rem; }
 .tagline span { display: block; font: 700 clamp(1.5rem, 4vw, 2.1rem)/1.35 "Baloo 2", Mukta, "Noto Sans Devanagari", sans-serif; color: var(--rani); }
 .topic { padding: clamp(1.75rem, 4vw, 2.75rem) 0 2.5rem; }
 button, select { font: inherit; color: inherit; cursor: pointer; }
@@ -99,5 +131,7 @@ td { font-variant-numeric: tabular-nums; } #progress td:first-child { min-width:
   dl { grid-template-columns: 1fr 1fr; }
   select { min-height: 2.75rem; }
   #checks, .pair { grid-template-columns: 1fr; gap: .75rem; }
+  .hello { gap: 1.25rem; } .tagline { padding: .75rem 1rem; }
+  #ideas { gap: 2.5rem; } #ideas li { padding: .5rem; font-size: 1rem; }
   #compare td, #compare th { font-size: 1rem; padding-right: .6rem; }
 }

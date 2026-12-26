@@ -37,6 +37,10 @@ export function compare(first, last) {
       : lower(ca.point, cb.point, 2));
   const reason = (v) => (v ? 'given' : 'missing');
   add('Reason or example', show(ca, 'reason', reason), show(cb, 'reason', reason), known('reason') ? yes(ca.reason, cb.reason) : null);
+  if (ca?.ideas && cb?.ideas && ca.ideas.total === cb.ideas.total) {
+    const of = (i) => `${i.reached} of ${i.total}`;
+    add('Ideas that reached English', of(ca.ideas), of(cb.ideas), lower(-ca.ideas.reached, -cb.ideas.reached, 1));
+  }
   const ending = (v) => (v ? 'clear' : 'trailed off');
   add('Ending', show(ca, 'finished', ending), show(cb, 'finished', ending), known('finished') ? yes(ca.finished, cb.finished) : null);
 

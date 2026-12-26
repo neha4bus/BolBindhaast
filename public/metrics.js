@@ -69,5 +69,5 @@ function tip(m) {
   if (m.wpm > PACE.fast) return 'You are speaking fast. Stop for one beat after each full sentence.';
   if (m.repeats >= 2) return 'You restarted some words. Finish the sentence you began, even if it is not perfect.';
   if (m.wpm < PACE.slow) return 'Your pace is slow. Use shorter sentences, with one idea in each.';
-  return 'Clean take. Now try it again with your main point in the first sentence.';
+  return 'Clean take. Keep that pace, and pause just before the line that matters most.';
 }
