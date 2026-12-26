@@ -4,6 +4,8 @@
 
 Impromptu English speaking practice for people who think in Marathi. It works like the table topics round at a public speaking club, with a private coach. Built for the Sarvam Year-End Hackathon, "Learn a New Skill" track.
 
+**[Watch a live recording](https://youtu.be/u9IKm6zXi6Y)** (15 seconds): a real speech, transcribed and timed by Sarvam Saaras v4.
+
 ## How a round works
 
 1. **Draw a topic** you haven't prepared. The coach reads it aloud.
