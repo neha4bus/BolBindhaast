@@ -94,7 +94,7 @@ async function readBody(req) {
 }
 
 // Visitors cannot fix a key or credits, so online they get a plain message. The details go to the server log.
-const RESTING = 'The coach is not available right now. Please try again later. You can still see the sample result.';
+const RESTING = 'The coach is not available right now. Please try again later. You can still see the example.';
 const forOwner = (message) => (LOCAL ? message : RESTING);
 
 const SARVAM_ERRORS = {

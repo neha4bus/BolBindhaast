@@ -3,12 +3,12 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.125rem/1.55 Mukta, "Noto Sans Devanagari", sans-serif; }
-header, main { max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+header, main { max-width: 60rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding-top: 1rem; }
 h1, h2, .brand, dd { font-family: "Baloo 2", Mukta, "Noto Sans Devanagari", sans-serif; }
-.brand { margin: 0; font-weight: 700; font-size: 1.5rem; color: var(--rani); }
+.brand { background: none; border: 0; padding: .25rem 0; margin: 0; font-weight: 700; font-size: 1.5rem; color: var(--rani); }
 .brand span { margin-left: .4rem; color: var(--peacock); font-weight: 600; }
-h1 { font-size: clamp(2.2rem, 6vw, 4.25rem); line-height: 1.08; font-weight: 700; margin: 0 0 1.5rem; max-width: 20ch; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 5.5vw, 3.5rem); line-height: 1.1; font-weight: 700; margin: 0 0 1.25rem; max-width: 20ch; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 700; margin: 0 0 .4rem; }
 h3 { font-size: 1rem; margin: 1rem 0 0; }
 .hello { display: flex; align-items: center; gap: 1.75rem; margin-top: clamp(1rem, 3vw, 2rem); }
@@ -25,7 +25,7 @@ h3 { font-size: 1rem; margin: 1rem 0 0; }
 @keyframes talk { from { transform: none; } to { transform: rotate(17deg); } }
 @keyframes flap { from { transform: none; } to { transform: rotate(48deg); } }
 @media (prefers-reduced-motion: reduce) { .m-low, .m-wing { animation: none !important; } [data-mood="speaking"] .m-low { transform: rotate(13deg); } [data-mood="happy"] .m-wing { transform: rotate(40deg); } }
-#lost { margin: 2.25rem 0; } #lostLine { font-size: 1.35rem; font-weight: 600; margin: 0 0 1.25rem; }
+#lostLine { font-size: 1.35rem; font-weight: 600; margin: 0 0 1.25rem; }
 #ideas { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(3rem, 14vw, 9rem); }
 #ideas > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #ideas > div { min-width: 0; } #ideas h3 { margin: 0 0 .6rem; }
@@ -45,14 +45,27 @@ h3 { font-size: 1rem; margin: 1rem 0 0; }
 #timeline { margin-bottom: 1.75rem; }
 #timelineHint { margin: -1rem 0 2rem; }
 .tagline span { display: block; font: 700 clamp(1.5rem, 4vw, 2.1rem)/1.35 "Baloo 2", Mukta, "Noto Sans Devanagari", sans-serif; color: var(--rani); }
-.topic { padding: clamp(1.75rem, 4vw, 2.75rem) 0 2.5rem; }
+.screen { padding: clamp(1.25rem, 4vw, 2.5rem) 0 4rem; } [tabindex="-1"]:focus { outline: 0; }
+#path { list-style: none; display: flex; gap: clamp(1rem, 4vw, 2.25rem); margin: 0; padding: 0; }
+#path li { padding: .25rem 0; border-bottom: 4px solid #b9cfc9; } #path .done { border-color: var(--peacock); } #path [aria-current] { border-color: var(--rani); font-weight: 600; }
+.how { list-style: none; counter-reset: n; margin: 0 0 2rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.how li { counter-increment: n; } .how strong { display: block; font-size: 1.25rem; } .how strong::before { content: counter(n) ". "; color: var(--rani); }
+fieldset { border: 0; margin: 0 0 1.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; } legend { font-weight: 600; margin-bottom: .5rem; }
+fieldset label { padding: .6rem 1.25rem; border: 2px solid #b9cfc9; border-radius: 2rem; cursor: pointer; } fieldset label:has(:checked) { border-color: var(--peacock); background: var(--mist); font-weight: 600; } fieldset label:has(:focus-visible) { outline: 3px solid var(--rani); outline-offset: 3px; }
+fieldset input, details input { width: 1.1rem; height: 1.1rem; accent-color: var(--peacock); vertical-align: -.12em; }
+details { margin-top: 1.5rem; } summary { cursor: pointer; padding: .5rem 0; } details p { margin: .5rem 0; }
+.lead { margin: 0; font-weight: 600; color: var(--rani); font-size: 1.25rem; }
+.aloud { background: var(--mist); padding: clamp(1.25rem, 3vw, 2rem); margin-top: 2.5rem; } .aloud .rec { background: var(--paper); color: var(--peacock); border: 2px solid var(--peacock); } .aloud .rec.live { background: var(--rani); color: #fff; border-color: var(--rani); }
+.out .big { margin-top: 1rem; }
+.hello { margin-bottom: 1.5rem; }
+.fixhead { margin: 1.5rem 0 .25rem; font-size: 1.25rem; color: var(--rani); }
+#tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; border-bottom: 2px solid #b9cfc9; margin: 0 0 2rem; }
+#tabs button { background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; padding: .6rem 0; font-size: 1.2rem; } #tabs [aria-selected="true"] { border-color: var(--rani); font-weight: 600; }
 button, select { font: inherit; color: inherit; cursor: pointer; }
 .plain { background: none; border: 0; padding: .5rem 0; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--rani); text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--rani); outline-offset: 3px; }
-.steps { display: grid; grid-template-columns: 1fr 1fr; }
-.step { padding: clamp(1.25rem, 3vw, 2.25rem); min-width: 0; }
-.think { background: var(--mist); }
-.speak { background: var(--peacock); color: #fff; }
+.speak { background: var(--peacock); color: #fff; margin-top: 1.5rem; padding: clamp(2rem, 7vw, 4.5rem) 1.25rem; text-align: center; }
+.speak h2 { max-width: 28ch; margin: 0 auto 1.5rem; } .speak .hint { margin: 1rem 0 0; } .speak .rec { min-width: 14rem; min-height: 4rem; }
 .speak :focus-visible { outline-color: var(--zari); }
 select { font-family: inherit; font-weight: 700; background: transparent; border: 0; border-bottom: 3px solid var(--rani); padding: 0; }
 .hint { margin: 0 0 1.25rem; }
@@ -63,9 +76,8 @@ select { font-family: inherit; font-weight: 700; background: transparent; border
 .status { min-height: 1.6em; margin: .75rem 0 0; font-weight: 600; }
 .out p { margin: .25rem 0; overflow-wrap: anywhere; }
 audio { width: 100%; margin-top: .5rem; }
-#result { padding: 3rem 0 5rem; outline: 0; }
 #sampleNote { background: var(--zari); padding: .4rem .8rem; margin: 0 0 1.25rem; font-weight: 600; }
-#coach { margin-bottom: 3.5rem; }
+#coach { margin-bottom: 2.5rem; }
 #opener { margin: 0; font: 700 clamp(1.7rem, 4vw, 2.4rem)/1.3 "Baloo 2", Mukta, "Noto Sans Devanagari", sans-serif; color: var(--rani); }
 #coach p:empty { display: none; }
 #coachStatus, #voiceStatus { margin: .5rem 0; font-weight: 600; }
@@ -81,7 +93,6 @@ audio { width: 100%; margin-top: .5rem; }
 .solid:disabled, .plain:disabled { opacity: .55; cursor: default; }
 .clearer { background: var(--mist); padding: clamp(1.25rem, 3vw, 2.25rem); margin: 2rem 0 1rem; }
 #clearer { font-size: 1.4rem; line-height: 1.5; max-width: 58ch; margin: .25rem 0 1.25rem; }
-#again span { font-weight: 600; color: var(--rani); }
 #tip { font-size: 1.25rem; line-height: 1.4; max-width: 60ch; margin: 0 0 1.75rem; }
 dl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.25rem; margin: 0 0 2.75rem; }
 dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -95,14 +106,10 @@ mark.maybe { border-bottom: 3px dotted var(--rani); }
 .gap { display: inline-block; max-width: 100%; background: var(--zari); color: var(--ink); font-size: .95rem; line-height: 1.5; text-align: center; vertical-align: middle; }
 .key { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; padding: 0; margin: 0; font-size: 1rem; }
 .big { min-height: 3.75rem; padding: .6rem 2rem; font-size: 1.3rem; background: var(--rani); }
-.settings { margin-top: 1rem; }
 #left { margin: 1rem 0 0; font-weight: 600; }
 #pick { max-width: 16rem; }
-.topic select { font-weight: 600; }
-#reminder { font-weight: 600; font-size: 1.25rem; line-height: 1.35; margin: 0 0 .4rem; }
 #clock { font: 700 clamp(4rem, 11vw, 7rem)/1 "Baloo 2", Mukta, sans-serif; font-variant-numeric: tabular-nums; margin: 0; }
 #signal { min-height: 1.6em; margin: 0 0 1rem; font-weight: 600; font-size: 1.25rem; }
-#hold { margin-left: 1rem; }
 .speak { transition: background-color .4s; }
 /* The timing lights: the whole panel changes, so you can see it while standing back. */
 .speak[data-light="green"] { background: #1f9d4d; color: #04210f; }
@@ -113,25 +120,29 @@ mark.maybe { border-bottom: 3px dotted var(--rani); }
 #phrases { margin: 2rem 0; }
 #phrases ul { list-style: none; padding: 0; margin: 0; }
 #phrases li { padding: .5rem 0; } #phrases li span, #phrases li strong { display: block; } #phrases li strong { font-size: 1.25rem; color: var(--peacock); }
-#compare { margin-bottom: 3.5rem; }
 #headline { font: 700 clamp(1.5rem, 3.4vw, 2.3rem)/1.25 "Baloo 2", Mukta, sans-serif; max-width: 36ch; margin: 0 0 1rem; }
 #compare td, #compare tbody th { font-size: 1.2rem; }
 #compare .better { color: var(--peacock); font-weight: 600; } #compare .worse { color: var(--rani); font-weight: 600; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 1.5rem; }
 .pair > div { min-width: 0; } .pair h3 { font-size: 1.25rem; margin: 0; } .pair p { line-height: 1.9; overflow-wrap: anywhere; }
 .note { margin: 1rem 0 0; }
-#progress { padding: 0 0 5rem; }
+#progress { margin-top: 3rem; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
 th, td { text-align: left; padding: .6rem 1.25rem .6rem 0; border-bottom: 1px solid #b9cfc9; vertical-align: top; }
 td { font-variant-numeric: tabular-nums; } #progress td:first-child { min-width: 14rem; }
 @media (prefers-reduced-motion: reduce) { .speak { transition: none; } }
 @media (max-width: 46rem) {
-  .steps { grid-template-columns: 1fr; margin: 0 calc(-1 * clamp(1rem, 4vw, 3rem)); }
+  .screen { padding-top: .75rem; } #mynaHello { width: 5.25rem; } .tagline span { font-size: 1.25rem; } .hello { margin: 0 0 1rem; }
+  #start h1 { font-size: 1.75rem; margin-bottom: .75rem; }
+  .how { grid-template-columns: 1fr; gap: .15rem; margin-bottom: 1rem; } .how strong { display: inline; font-size: 1.125rem; margin-right: .35rem; }
+  fieldset { gap: .5rem; margin-bottom: 1rem; } fieldset label { padding: .5rem .85rem; }
+  .big { width: 100%; }
+  #tabs { flex-wrap: nowrap; overflow-x: auto; gap: 1.25rem; } #tabs button { white-space: nowrap; font-size: 1.1rem; }
   dl { grid-template-columns: 1fr 1fr; }
   select { min-height: 2.75rem; }
   #checks, .pair { grid-template-columns: 1fr; gap: .75rem; }
-  .hello { gap: 1.25rem; } .tagline { padding: .75rem 1rem; }
+  .hello { gap: 1.25rem; } .tagline { padding: .5rem 1rem; }
   #ideas { gap: 2.5rem; } #ideas li { padding: .5rem; font-size: 1rem; }
   #compare td, #compare th { font-size: 1rem; padding-right: .6rem; }
 }

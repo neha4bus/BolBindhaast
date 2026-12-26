@@ -9,7 +9,7 @@ Impromptu English speaking practice for people who think in Marathi. It works li
 ## How a round works
 
 1. **Draw a topic** you haven't prepared. The coach reads it aloud.
-2. **Think for 15 seconds.** Stuck? Think aloud in Marathi and see your thought in English.
+2. **Think for 15 seconds.** Stuck? Think aloud in Marathi and see your thought in English. Recording starts only when you press the button.
 3. **Speak for 1 to 2 minutes** (or a 30-second warm-up). The panel turns green, yellow, then red, like a timekeeper's lights.
 4. **Hear your evaluation:** one strength, one fix, two phrases to say better, and your own speech said more clearly.
 5. **See what got lost:** if you thought aloud first, a map joins each Marathi idea to the English words that carried it, and shows the ones that never arrived.

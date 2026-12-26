@@ -18,7 +18,6 @@ const $ = (s, el = document) => el.querySelector(s);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className || '' });
 const OFFLINE = 'Could not reach BolBindhaast. Check your connection, then try again.';
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const explain = (e) => (e instanceof TypeError ? OFFLINE
   : e.name === 'EncodingError' ? 'That recording was too short. Record it again.' : e.message);
 
@@ -45,7 +44,8 @@ let knownIdeas = []; // kept between takes, so both takes are checked against th
 let take = null; // the latest take, with its coaching
 let run = 0; // goes up with every take, so late replies for an old one are ignored
 const speakStep = $('.speak');
-const length = () => LENGTHS[$('#length').value];
+const playback = $('#playback');
+const length = () => LENGTHS[$('#length input:checked').value];
 
 // ---------- daily turns ----------
 // A judge's link ends in #judge=code. The part after # is never sent in a web address; we pass it on privately.
@@ -66,62 +66,79 @@ fetch('/api/usage', { headers: access() }).then((r) => r.json()).then((u) => sho
 
 addMyna($('#mynaHello')); addMyna($('#mynaCoach'));
 
+// ---------- one screen at a time ----------
+const SCREENS = ['start', 'think', 'speak', 'result'];
+let screen = 'start';
+function go(name) {
+  if (screen === 'start' && name !== 'start') window.history.pushState({}, ''); // so the phone's Back button returns to the start
+  screen = name;
+  for (const s of SCREENS) $(`#${s}`).hidden = s !== name;
+  $('#path').hidden = name === 'start';
+  for (const li of document.querySelectorAll('#path li')) {
+    const at = SCREENS.indexOf(li.dataset.for); const here = SCREENS.indexOf(name);
+    li.className = at < here ? 'done' : '';
+    if (at === here) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  }
+  window.scrollTo(0, 0);
+  (name === 'result' ? $('#result') : $(`#${name} [tabindex="-1"]`)).focus({ preventScroll: true });
+}
+function home() { stopCountdown(); stopVoice(); run += 1; $('#pick').value = ''; go('start'); }
+$('#home').onclick = home;
+window.addEventListener('popstate', () => {
+  if (live || busy) window.history.pushState({}, ''); // never lose a recording to a stray Back
+  else if (screen !== 'start') home();
+});
+
 // ---------- the topic ----------
 TOPICS.forEach((t) => $('#pick').append(new Option(t, t)));
-$('#draw').onclick = () => {
+function draw() {
   if (!deck.length) deck = TOPICS.filter((t) => t !== topic).sort(() => Math.random() - 0.5);
   setTopic(deck.pop());
-};
+}
+for (const id of ['#draw', '#other', '#fresh']) $(id).onclick = draw;
 $('#pick').onchange = (e) => { if (e.target.value) setTopic(e.target.value); };
-$('#length').onchange = showAim;
-function showAim() { $('#aim').textContent = `Aim for ${length().aim}. Watch the light, not the clock.`; }
-showAim();
 
 async function setTopic(text) {
   stopCountdown(); run += 1;
   topic = text; thought = ''; own = ''; knownIdeas = [];
   takes = []; urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
-  $('audio', speakStep).hidden = true; $('audio', speakStep).removeAttribute('src');
-  $('#topic').textContent = text; $('#reminder').textContent = text; $('#pick').value = text; $('#draw').textContent = 'Draw another topic';
-  $('.think .out').hidden = true; $('#result').hidden = true; $('.steps').hidden = false;
+  playback.hidden = true; playback.removeAttribute('src');
+  $('#topic').textContent = text; $('#speakTopic').textContent = text;
+  $('.think .out').hidden = true;
   document.querySelectorAll('.step .status').forEach((s) => { s.textContent = ''; });
   document.querySelectorAll('.resend').forEach((b) => { b.hidden = true; });
-  resetClock();
+  resetClock(); go('think');
   const mine = run;
   if ($('#auto').checked) {
     const lines = welcomed ? [[text, 'en-IN']] : [[WELCOME, 'mr-IN'], [text, 'en-IN']];
     welcomed = true;
     await say(lines, { status: $('#topicStatus') });
   }
-  if (mine === run && !live && !busy && left !== 0) startCountdown();
+  if (mine === run && screen === 'think' && !live && !busy) startCountdown();
 }
 
+// Thinking time is a nudge. Recording starts only when you press the button.
 function startCountdown() {
-  let left = THINK_SECONDS;
-  const show = () => { $('.status', speakStep).textContent = `Think now. Recording starts in ${left} seconds.`; };
-  show(); $('#hold').hidden = false;
-  // On a phone this panel is below the screen. Nobody should be recorded without seeing the countdown.
-  if (speakStep.getBoundingClientRect().bottom > window.innerHeight) speakStep.scrollIntoView({ block: 'end', behavior: calm() ? 'auto' : 'smooth' });
-  countdown = setInterval(() => {
-    left -= 1;
-    if (left > 0) return show();
-    stopCountdown(); start(speakStep);
-  }, 1000);
+  let seconds = THINK_SECONDS;
+  const show = () => { $('#topicStatus').textContent = seconds > 0 ? `${seconds} seconds to think` : 'Time to speak. Press the button when you are ready.'; };
+  show();
+  countdown = setInterval(() => { seconds -= 1; show(); if (seconds <= 0) { clearInterval(countdown); countdown = null; } }, 1000);
 }
 function stopCountdown() {
-  if (countdown === null) return;
-  clearInterval(countdown); countdown = null;
-  $('#hold').hidden = true; $('.status', speakStep).textContent = '';
+  if (countdown !== null) { clearInterval(countdown); countdown = null; }
+  $('#topicStatus').textContent = '';
 }
-$('#hold').onclick = () => { stopCountdown(); $('.status', speakStep).textContent = 'Take your time. Press Start speaking when you are ready.'; };
-// Never switch the microphone on while you are looking at something else.
-document.addEventListener('visibilitychange', () => { if (document.hidden && countdown !== null) $('#hold').click(); });
+function speakNow() {
+  $('#aim').textContent = `Aim for ${length().aim}. The screen turns green, then yellow, then red.`;
+  go('speak'); start(speakStep);
+}
+$('#ready').onclick = speakNow; $('#ready2').onclick = speakNow;
 
 // ---------- recording ----------
 function refreshButtons() {
   for (const b of document.querySelectorAll('.rec')) b.disabled = busy || (live !== null && live.button !== b);
   // The coach stays quiet while you record, so the microphone hears only you.
-  for (const id of ['#sample', '#draw', '#pick', '#length', '#hearCoach', '#hearClearer', '#hearSlow', '#again']) $(id).disabled = busy || live !== null;
+  for (const id of ['#home', '#ready', '#ready2', '#other', '#fresh', '#hearCoach', '#hearClearer', '#hearSlow', '#again']) $(id).disabled = busy || live !== null;
 }
 for (const step of document.querySelectorAll('.step')) $('.rec', step).onclick = () => (live ? live.recorder.stop() : start(step));
 
@@ -137,7 +154,7 @@ async function start(step) {
   run += 1; busy = true; refreshButtons();
   $('.resend', step).hidden = true;
   if (!isThink) resetClock();
-  status.textContent = 'Waiting for your microphone';
+  status.textContent = 'If your browser asks, allow the microphone.';
   let stream;
   try {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('unsupported');
@@ -206,13 +223,12 @@ async function finish(step, recording, limits, speech) {
     else {
       url = URL.createObjectURL(recording);
       urls.push(url);
-      $('audio', step).src = url; $('audio', step).hidden = false;
-      $('#result').hidden = true;
+      playback.src = url; playback.hidden = false;
     }
     const pcm = await decode(recording);
     const pieces = split(pcm);
     if (!isThink) { // this copy can be played from any point, which the timeline needs
-      url = URL.createObjectURL(wav(pcm)); urls.push(url); $('audio', step).src = url;
+      url = URL.createObjectURL(wav(pcm)); urls.push(url); playback.src = url;
     }
     sent = true;
     if (isThink) {
@@ -226,6 +242,7 @@ async function finish(step, recording, limits, speech) {
       ownLanguage = $('#lang').selectedOptions[0].textContent;
       setMyna('happy');
       $('.out', step).hidden = false;
+      $('#ready2').scrollIntoView({ block: 'nearest' });
     } else {
       const said = join(pieces, await Promise.all(pieces.map((p) => sendAudio('/api/english', p.pcm, speech))));
       sent = false;
@@ -254,14 +271,15 @@ async function post(path, body) {
 async function askCoach() {
   const mine = run; const asked = take;
   $('#feedback').hidden = true; $('#askAgain').hidden = true;
-  $('#opener').textContent = ''; $('#voiceStatus').textContent = '';
+  $('#opener').textContent = ''; $('#voiceStatus').textContent = ''; $('#hearCoach').hidden = true;
+  offerTabs();
   if (asked.metrics.wpm === null) { $('#coachStatus').textContent = 'Speak for at least 10 seconds and I can coach what you said.'; setMyna('resting'); return; }
   $('#coachStatus').textContent = 'Your coach is preparing your evaluation'; setMyna('thinking');
   try {
     const f = await readReply(await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, original: asked.own, knownIdeas, aim: asked.limits.aim, speech: asked.speech }));
     if (mine !== run) return;
     showCoach(f, OPENERS[run % OPENERS.length]);
-    showCompare(takes);
+    showCompare(takes); offerTabs();
     remember();
     if ($('#auto').checked) speakFeedback();
   } catch (e) {
@@ -315,16 +333,42 @@ function showCoach(f, opener) {
     const li = el('li', '');
     li.append(el('span', `You said “${p.said}”`), el('strong', `Try “${p.better}”`)); return li;
   }));
-  $('#feedback').hidden = false;
-  $('#lost').hidden = !ideas.length;
-  $('#lostHint').hidden = Boolean(take.thought);
-  if (ideas.length) { $('#lostLine').textContent = ideasLine(ideas, take.language); drawIdeas($('#ideas'), ideas, take.language); }
+  $('#feedback').hidden = false; $('#hearCoach').hidden = false;
+  take.ideasLine = ideas.length ? ideasLine(ideas, take.language) : '';
+  $('#lostLine').textContent = take.ideasLine || (take.thought ? 'The coach could not match your ideas this time.'
+    : 'Next time, think aloud before you speak. This page will show which of your ideas reached English, and which got lost.');
+  if (ideas.length) drawIdeas($('#ideas'), ideas, take.language); else $('#ideas').replaceChildren();
 }
 
 function showTimeline() {
-  drawTimeline($('#timeline'), { loud: take.loud, seconds: take.seconds, words: take.metrics.words, pointAt: take.pointAt }, { audio: take.url ? $('audio', speakStep) : null });
+  drawTimeline($('#timeline'), { loud: take.loud, seconds: take.seconds, words: take.metrics.words, pointAt: take.pointAt }, { audio: take.url ? playback : null });
   $('#timelineHint').hidden = !take.url;
 }
+
+// ---------- the details, one tab at a time ----------
+let compareLine = '';
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+let chosen = false; // once you pick a tab, the app does not move you to another
+function openTab(name) {
+  for (const t of tabs) {
+    const on = t.id === `t-${name}`;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    $(`#${t.getAttribute('aria-controls')}`).hidden = !on;
+  }
+}
+function offerTabs() {
+  const ready = Boolean(take.feedback);
+  $('#t-compare').hidden = !compareLine; $('#t-lost').hidden = !ready; $('#t-better').hidden = !ready;
+  if (!chosen) openTab(compareLine ? 'compare' : take.ideasLine ? 'lost' : ready ? 'better' : 'voice');
+}
+tabs.forEach((t) => {
+  t.onclick = () => { chosen = true; openTab(t.id.slice(2)); };
+  t.onkeydown = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
+    const shown = tabs.filter((x) => !x.hidden); const next = shown[(shown.indexOf(t) + step + shown.length) % shown.length];
+    e.preventDefault(); next.click(); next.focus();
+  };
+});
 
 // ---------- the coach's voice ----------
 const player = new Audio();
@@ -370,19 +414,14 @@ async function say(lines, { slow = false, status = $('#voiceStatus') } = {}) {
 
 function speakFeedback() {
   const f = take.feedback;
-  const change = !$('#compare').hidden ? `${$('#headline').textContent} ` : !$('#lost').hidden ? `${$('#lostLine').textContent} ` : '';
+  const change = compareLine || take.ideasLine ? `${compareLine || take.ideasLine} ` : '';
   say([[take.opener, 'mr-IN'], [`${change}${f.strength} ${f.fix}`, 'en-IN'], [RETRY, 'mr-IN']]);
 }
 $('#hearCoach').onclick = speakFeedback;
 $('#hearClearer').onclick = () => say([[take.feedback.clearer, 'en-IN']]);
 $('#hearSlow').onclick = () => say([[take.feedback.clearer, 'en-IN']], { slow: true });
-$('#again').onclick = () => {
-  stopVoice();
-  if ($('.steps').hidden) { $('#draw').focus(); return; } // after a sample, there is no topic yet
-  resetClock();
-  speakStep.scrollIntoView({ block: 'center' });
-  $('.rec', speakStep).focus({ preventScroll: true });
-};
+$('#again').onclick = () => { stopVoice(); speakNow(); };
+$('#tryit').onclick = home;
 
 // ---------- the numbers ----------
 function showResult({ transcript, words, seconds, limits, loud, url = '' }, isSample) {
@@ -409,10 +448,10 @@ function showResult({ transcript, words, seconds, limits, loud, url = '' }, isSa
     div.append(dt, el('dd', value)); return div;
   }));
   $('#ribbon').replaceChildren(...ribbon(m.words));
-  $('#result').hidden = false;
+  $('#again').hidden = isSample; $('#fresh').hidden = isSample; $('#tryit').hidden = !isSample;
+  playback.hidden = isSample; compareLine = ''; chosen = false;
+  go('result');
   showTimeline();
-  $('#result').focus({ preventScroll: true });
-  $('#result').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 }
 
 // Your words, with a gold bar for every long silence.
@@ -432,14 +471,14 @@ function ribbon(words) {
 // ---------- before and after: your first take on this topic against your latest ----------
 const VERDICTS = { better: '✓ Better', worse: '✗ Slipped', same: 'Same' };
 function showCompare(list) {
-  $('#compare').hidden = list.length < 2;
   $('#compare .pair').replaceChildren(); // also stops an old recording that is playing
+  compareLine = '';
   if (list.length < 2) return;
   const first = list[0]; const last = list.at(-1);
   const { rows, headline } = compare(first, last);
   $('#compareTitle').textContent = `Take 1 and take ${list.length}`;
   $('#lastName').textContent = `Take ${list.length}`;
-  $('#headline').textContent = headline;
+  $('#headline').textContent = headline; compareLine = headline;
   $('#compare tbody').replaceChildren(...rows.map((r) => {
     const tr = el('tr', ''); const name = el('th', r.name); name.scope = 'row';
     tr.append(name, el('td', r.left), el('td', r.right), el('td', VERDICTS[r.verdict] || '–', r.verdict || '')); return tr;
@@ -526,5 +565,5 @@ $('#sample').onclick = () => {
     clearer: 'I decided to move our launch by one week. The testing was not complete, and we had many bugs. I believe a late launch is better than a broken one.',
   }, OPENERS[0]);
   knownIdeas = mine; // the sample must not touch your own ideas
-  showCompare([first, take]);
+  showCompare([first, take]); offerTabs();
 };

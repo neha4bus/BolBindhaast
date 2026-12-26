@@ -48,7 +48,7 @@ export function createLimits({ on, speeches = 6, total = 100, judgeSpeeches = 40
     thought: () => 'You’ve used today’s think-aloud turns. You can still speak in English.',
     voice: () => 'The coach’s voice is resting for today. You can still read everything.',
   };
-  const ALL_USED = 'BolBindhaast has reached its limit for today. It opens again at midnight, India time. You can still see the sample result.';
+  const ALL_USED = 'BolBindhaast has reached its limit for today. It opens again at midnight, India time. You can still see the example.';
 
   // Takes one turn, and returns a function that gives it back if Sarvam fails.
   function take(kind, who) {

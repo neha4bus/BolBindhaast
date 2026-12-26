@@ -13,37 +13,64 @@
 </head>
 <body>
 <header>
-  <p class="brand">BolBindhaast <span lang="mr">बोल बिनधास्त</span></p>
-  <button id="sample" class="plain">See a sample result</button>
+  <button id="home" class="brand" aria-label="BolBindhaast, back to start">BolBindhaast <span lang="mr">बोल बिनधास्त</span></button>
+  <ol id="path" aria-label="Steps" hidden>
+    <li data-for="think">Think</li><li data-for="speak">Speak</li><li data-for="result">Feedback</li>
+  </ol>
 </header>
 <main>
-  <div class="hello">
-    <div id="mynaHello"></div>
-    <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
-  </div>
-  <section class="topic">
-    <h1 id="topic">One surprise topic. Two minutes. Your voice.</h1>
-    <div class="controls">
-      <button id="draw" class="solid big">Draw my topic</button>
-      <label>or choose <select id="pick" aria-label="Choose a topic"><option value="">a topic</option></select></label>
+  <section id="start" class="screen">
+    <div class="hello">
+      <div id="mynaHello"></div>
+      <p class="tagline"><span lang="mr">तू बोल बिनधास्त, मी आहे ना!</span> Speak fearlessly, I’m here.</p>
     </div>
-    <div class="controls settings">
-      <label>Speak for <select id="length">
-        <option value="full">1 to 2 minutes</option><option value="warmup">30 seconds, warm-up</option></select></label>
-      <label><input type="checkbox" id="auto" checked> Coach speaks aloud</label>
+    <h1 tabindex="-1">Say what you mean, clearly, in English</h1>
+    <ol class="how">
+      <li><strong>Get a topic</strong> A surprise question.</li>
+      <li><strong>Think</strong> In Marathi, if that is easier.</li>
+      <li><strong>Speak in English</strong> Hear the one thing to fix.</li>
+    </ol>
+    <fieldset id="length">
+      <legend>How long do you want to speak?</legend>
+      <label><input type="radio" name="length" value="warmup" checked> 30 seconds</label>
+      <label><input type="radio" name="length" value="full"> 1 to 2 minutes</label>
+    </fieldset>
+    <div class="controls">
+      <button id="draw" class="solid big">Give me a topic</button>
+      <button id="sample" class="plain">See an example first</button>
     </div>
     <p id="left" hidden></p>
-    <p id="topicStatus" class="status" role="status"></p>
+    <details>
+      <summary>More options</summary>
+      <p><label>Choose a topic yourself <select id="pick"><option value="">Pick one</option></select></label></p>
+      <p><label><input type="checkbox" id="auto" checked> The coach speaks aloud</label></p>
+    </details>
+    <section id="progress" hidden>
+      <h2>Your practice so far</h2>
+      <p id="trend"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Topic</th><th>Time</th><th>Fillers a minute</th><th>Words a minute</th><th>Main point at</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <button id="forget" class="plain">Clear my practice history</button>
+    </section>
   </section>
 
-  <div class="steps" hidden>
-    <section class="step think" data-step="think">
+  <section id="think" class="screen step think" data-step="think" hidden>
+    <p class="lead">Your topic</p>
+    <h1 id="topic" tabindex="-1"></h1>
+    <p id="topicStatus" class="status" role="status"></p>
+    <div class="controls">
+      <button id="ready" class="solid big">Start speaking</button>
+      <button id="other" class="plain">Different topic</button>
+    </div>
+    <div class="aloud">
       <h2>Stuck? Think aloud in <select id="lang" aria-label="Language you think in">
         <option value="mr-IN" selected>Marathi</option><option value="hi-IN">Hindi</option>
         <option value="gu-IN">Gujarati</option><option value="kn-IN">Kannada</option>
         <option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option>
-        <option value="bn-IN">Bengali</option></select></h2>
-      <p class="hint">Optional. It pauses the countdown and shows your thought in English.</p>
+        <option value="bn-IN">Bengali</option></select> first</h2>
+      <p class="hint">Say it as messily as you like. You will see it in English, and later, which of your ideas made it across.</p>
       <button class="rec">Record my thought</button>
       <p class="status" role="status"></p>
       <button class="resend plain" hidden>Send it again</button>
@@ -51,35 +78,23 @@
         <p id="original"></p>
         <h3>In English</h3>
         <p id="translated"></p>
+        <button id="ready2" class="solid big">Now say it in English</button>
       </div>
-    </section>
-
-    <section class="step speak" data-step="english" data-light="none">
-      <h2>Stand up and speak in English</h2>
-      <p id="reminder"></p>
-      <p class="hint" id="aim"></p>
-      <p id="clock" aria-hidden="true">0:00</p>
-      <p id="signal" role="status"></p>
-      <button class="rec">Start speaking</button>
-      <button id="hold" class="plain" hidden>I need more time</button>
-      <p class="status" role="status"></p>
-      <button class="resend plain" hidden>Send it again</button>
-      <audio controls hidden></audio>
-    </section>
-  </div>
-
-  <section id="result" hidden tabindex="-1" aria-label="Your evaluation">
-    <p id="sampleNote" hidden>This is a made-up sample, not your voice.</p>
-    <div id="compare" hidden>
-      <h2 id="compareTitle"></h2>
-      <p id="headline"></p>
-      <div class="scroll"><table>
-        <thead><tr><th></th><th>Take 1</th><th id="lastName"></th><th>Change</th></tr></thead>
-        <tbody></tbody>
-      </table></div>
-      <div class="pair"></div>
-      <p class="note">Main point, reason and ending are your coach’s reading. The rest is measured.</p>
     </div>
+  </section>
+
+  <section id="speak" class="screen step speak" data-step="english" data-light="none" hidden>
+    <h2 id="speakTopic" tabindex="-1"></h2>
+    <p id="clock" aria-hidden="true">0:00</p>
+    <p id="signal" role="status"></p>
+    <button class="rec">Start speaking</button>
+    <p class="status" role="status"></p>
+    <button class="resend plain" hidden>Send it again</button>
+    <p class="hint" id="aim"></p>
+  </section>
+
+  <section id="result" class="screen" tabindex="-1" aria-label="Your feedback" hidden>
+    <p id="sampleNote" hidden>This is a made-up example, not your voice.</p>
     <div id="coach">
       <div class="coach-top">
         <div id="mynaCoach"></div>
@@ -89,57 +104,69 @@
       <button id="askAgain" class="plain" hidden>Ask the coach again</button>
       <div id="feedback" hidden>
         <p id="strength"></p>
+        <h2 class="fixhead">Fix this one thing</h2>
         <p id="fix"></p>
         <p id="leftOut"></p>
-        <ul id="checks"></ul>
-        <div id="lost" hidden>
-          <h2>What got lost</h2>
-          <p id="lostLine"></p>
-          <div id="ideas"></div>
-        </div>
-        <p id="lostHint" hidden>Next time, think aloud first. I will show you which of your ideas reach English.</p>
-        <div class="controls">
-          <button id="hearCoach" class="solid">Hear your evaluation</button>
-          <button id="again" class="plain"><span lang="mr">चल, पुन्हा एकदा!</span> Same topic again</button>
-        </div>
-        <div id="phrases" hidden>
-          <h2>Say it better</h2>
-          <ul></ul>
-        </div>
-        <div class="clearer">
-          <h2>Your speech, clearer</h2>
-          <p id="clearer"></p>
-          <div class="controls">
-            <button id="hearClearer" class="solid">Hear it</button>
-            <button id="hearSlow" class="plain">Hear it slowly</button>
-          </div>
-        </div>
+      </div>
+      <div class="controls">
+        <button id="again" class="solid big">Try the same topic again</button>
+        <button id="tryit" class="solid big" hidden>Now try it yourself</button>
+        <button id="fresh" class="plain">New topic</button>
+        <button id="hearCoach" class="plain" hidden>Hear the coach</button>
       </div>
       <p id="voiceStatus" role="status"></p>
     </div>
-    <h2>How you sounded</h2>
-    <p id="tip"></p>
-    <div id="timeline" class="timeline"></div>
-    <p class="note" id="timelineHint">Press anywhere on the picture to hear that moment.</p>
-    <dl id="numbers"></dl>
-    <h2>What you said, with the silences</h2>
-    <p id="ribbon"></p>
-    <ul class="key">
-      <li><mark class="filler">um</mark> filler</li>
-      <li><mark class="repeat">word</mark> repeated</li>
-      <li><mark class="maybe">like</mark> possible filler, you decide</li>
-      <li><span class="gap" style="width:2.6rem">0.9s</span> pause</li>
-    </ul>
-  </section>
 
-  <section id="progress" hidden>
-    <h2>Your practice</h2>
-    <p id="trend"></p>
-    <div class="scroll"><table>
-      <thead><tr><th>Topic</th><th>Time</th><th>Fillers a minute</th><th>Words a minute</th><th>Main point at</th></tr></thead>
-      <tbody></tbody>
-    </table></div>
-    <button id="forget" class="plain">Clear my practice history</button>
+    <div id="tabs" role="tablist" aria-label="More about your speech">
+      <button role="tab" id="t-compare" aria-controls="compare">Before and after</button>
+      <button role="tab" id="t-lost" aria-controls="lost">What got lost</button>
+      <button role="tab" id="t-better" aria-controls="better">Say it better</button>
+      <button role="tab" id="t-voice" aria-controls="voice">Your voice</button>
+    </div>
+    <div role="tabpanel" id="compare" aria-labelledby="t-compare" hidden>
+      <h2 id="compareTitle"></h2>
+      <p id="headline"></p>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th>Take 1</th><th id="lastName"></th><th>Change</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="pair"></div>
+      <p class="note">Main point, reason and ending are your coach’s reading. The rest is measured.</p>
+    </div>
+    <div role="tabpanel" id="lost" aria-labelledby="t-lost" hidden>
+      <p id="lostLine"></p>
+      <div id="ideas"></div>
+    </div>
+    <div role="tabpanel" id="better" aria-labelledby="t-better" hidden>
+      <ul id="checks"></ul>
+      <div id="phrases" hidden>
+        <h2>Phrases to change</h2>
+        <ul></ul>
+      </div>
+      <div class="clearer">
+        <h2>Your speech, clearer</h2>
+        <p id="clearer"></p>
+        <div class="controls">
+          <button id="hearClearer" class="solid">Hear it</button>
+          <button id="hearSlow" class="plain">Hear it slowly</button>
+        </div>
+      </div>
+    </div>
+    <div role="tabpanel" id="voice" aria-labelledby="t-voice" hidden>
+      <p id="tip"></p>
+      <div id="timeline" class="timeline"></div>
+      <p class="note" id="timelineHint">Press anywhere on the picture to hear that moment.</p>
+      <audio id="playback" controls hidden aria-label="Recording of your speech"></audio>
+      <dl id="numbers"></dl>
+      <h2>What you said, with the silences</h2>
+      <p id="ribbon"></p>
+      <ul class="key">
+        <li><mark class="filler">um</mark> filler</li>
+        <li><mark class="repeat">word</mark> repeated</li>
+        <li><mark class="maybe">like</mark> possible filler, you decide</li>
+        <li><span class="gap" style="width:2.6rem">0.9s</span> pause</li>
+      </ul>
+    </div>
   </section>
 </main>
 <script type="module" src="/app.js"></script>
