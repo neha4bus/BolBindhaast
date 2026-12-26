@@ -3,7 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { messages, parseFeedback, SCHEMA } from './coach.js';
+import { describeReply, messages, parseFeedback, SCHEMA } from './coach.js';
 import { createLimits, LimitError, wavSeconds } from './limits.js';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -163,19 +163,20 @@ async function coach(req) {
   const input = { topic: field(data.topic, 200), transcript: field(data.transcript, 5000), thought: field(data.thought, 2000), aim: field(data.aim, 60) };
   if (!input.transcript) throw new AppError(400, 'There is no answer to coach yet. Record one in English.');
   limits.coachSpeech(field(data.speech, 60), visitor(req));
-  // A little reasoning first. If that reply is unusable, ask once more with reasoning off.
-  for (const reasoning_effort of ['low', null]) {
+  const strict = { type: 'json_schema', json_schema: { name: 'coach_feedback', strict: true, schema: SCHEMA } };
+  // A little reasoning first. If that reply is unusable, turn reasoning off, then also ask for plain JSON.
+  for (const [reasoning_effort, response_format] of [['low', strict], [null, strict], [null, { type: 'json_object' }]]) {
     const r = await json('/v1/chat/completions', {
       model: 'sarvam-105b',
-      messages: messages(input),
+      messages: messages(input, response_format !== strict),
       reasoning_effort,
       temperature: 0.4,
       max_tokens: 3000,
-      response_format: { type: 'json_schema', json_schema: { name: 'coach_feedback', strict: true, schema: SCHEMA } },
+      response_format,
     });
     const feedback = parseFeedback(r.choices?.[0]?.message?.content);
     if (feedback) return feedback;
-    console.error('Coach reply was unusable, finish_reason:', r.choices?.[0]?.finish_reason);
+    console.error('Coach reply was unusable:', describeReply(r));
   }
   throw new AppError(502, 'The coach’s reply came back incomplete. Ask again.');
 }

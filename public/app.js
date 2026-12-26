@@ -266,6 +266,7 @@ function showCoach(f, opener) {
   $('#fix').textContent = f.fix;
   $('#leftOut').textContent = f.leftOut ? `From your first thought, you left out: ${f.leftOut}` : '';
   $('#clearer').textContent = f.clearer;
+  $('.clearer').hidden = !f.clearer;
   const at = findQuote(words, f.mainPointQuote);
   const reason = findQuote(words, f.reasonQuote);
   const late = at !== null && at > take.limits.lateAfter;

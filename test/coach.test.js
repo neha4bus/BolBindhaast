@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { messages, parseFeedback, SCHEMA } from '../coach.js';
+import { describeReply, messages, parseFeedback, SCHEMA } from '../coach.js';
 import { analyse, findQuote } from '../public/metrics.js';
 
 const good = { main_point_quote: 'a b c', reason_quote: '', finished: true, strength: 's', fix: 'f', left_out: '', phrases: [{ said: 'a', better: 'b' }, { said: '', better: 'x' }, null], clearer: 'c' };
@@ -33,4 +33,16 @@ test('finds a real quote and its time, across fillers and punctuation', () => {
 test('rejects an invented quote', () => {
   assert.equal(findQuote(words, 'I cancelled the launch'), null);
   assert.equal(findQuote(words, ''), null);
+});
+
+test('finds the reply inside other text, and works without the optional parts', () => {
+  assert.equal(parseFeedback(`Here you go: ${JSON.stringify(good)} Good luck!`).fix, 'f');
+  assert.equal(parseFeedback(JSON.stringify({ ...good, strength: '', clearer: '' })).fix, 'f');
+  assert.equal(parseFeedback(JSON.stringify({ fix: 'f' })), null);
+});
+test('the log says what was wrong without repeating anyone’s words', () => {
+  const log = describeReply({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ ...good, fix: '', strength: 'private words' }) } }] });
+  assert.ok(!log.includes('private words'));
+  assert.ok(JSON.parse(log).empty.includes('fix'));
+  assert.equal(JSON.parse(describeReply({})).json, false);
 });

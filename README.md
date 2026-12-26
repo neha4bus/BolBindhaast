@@ -39,7 +39,7 @@ Run the tests with `npm test`.
 | Evaluation | Sarvam 105B with structured output | Finds your main point and support, picks one fix, rewrites your speech |
 | Coach's voice | Bulbul v4 Flash | Speaks the topic, the evaluation and the clearer speech |
 
-Direct transcription takes up to 30 seconds, so a longer speech is cut at its quietest moments, sent in pieces and put back on one timeline. A 2-minute speech makes about 5 transcription requests, 1 or 2 coaching requests and up to 3 voice requests.
+Direct transcription takes up to 30 seconds, so a longer speech is cut at its quietest moments, sent in pieces and put back on one timeline. A 2-minute speech makes about 5 transcription requests, 1 to 3 coaching requests and up to 3 voice requests.
 
 ## Keeping the coach honest
 
