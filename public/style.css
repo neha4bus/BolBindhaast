@@ -67,6 +67,7 @@ mark.maybe { border-bottom: 3px dotted var(--rani); }
 #left { margin: 1rem 0 0; font-weight: 600; }
 #pick { max-width: 16rem; }
 .topic select { font-weight: 600; }
+#reminder { font-weight: 600; font-size: 1.25rem; line-height: 1.35; margin: 0 0 .4rem; }
 #clock { font: 700 clamp(4rem, 11vw, 7rem)/1 "Baloo 2", Mukta, sans-serif; font-variant-numeric: tabular-nums; margin: 0; }
 #signal { min-height: 1.6em; margin: 0 0 1rem; font-weight: 600; font-size: 1.25rem; }
 #hold { margin-left: 1rem; }
@@ -96,6 +97,7 @@ td { font-variant-numeric: tabular-nums; } #progress td:first-child { min-width:
 @media (max-width: 46rem) {
   .steps { grid-template-columns: 1fr; margin: 0 calc(-1 * clamp(1rem, 4vw, 3rem)); }
   dl { grid-template-columns: 1fr 1fr; }
+  select { min-height: 2.75rem; }
   #checks, .pair { grid-template-columns: 1fr; gap: .75rem; }
   #compare td, #compare th { font-size: 1rem; padding-right: .6rem; }
 }

@@ -90,11 +90,15 @@ async function readBody(req) {
   return Buffer.concat(chunks);
 }
 
+// Visitors cannot fix a key or credits, so online they get a plain message. The details go to the server log.
+const RESTING = 'The coach is not available right now. Please try again later. You can still see the sample result.';
+const forOwner = (message) => (LOCAL ? message : RESTING);
+
 const SARVAM_ERRORS = {
-  402: 'Your Sarvam account is out of credits. Add credits in the Sarvam dashboard.',
-  401: 'Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.',
-  403: 'Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.',
-  429: 'Too many requests to Sarvam. Wait a minute, then record again.',
+  402: forOwner('Your Sarvam account is out of credits. Add credits in the Sarvam dashboard.'),
+  401: forOwner('Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.'),
+  403: forOwner('Sarvam rejected the API key. Check SARVAM_API_KEY in your .env file, then restart.'),
+  429: 'The coach is very busy. Wait a minute, then try again.',
 };
 
 async function callSarvam(path, { headers = {}, body, on400 }) {
@@ -108,7 +112,7 @@ async function callSarvam(path, { headers = {}, body, on400 }) {
     });
     if (r.ok) return await r.json();
   } catch {
-    throw new AppError(504, 'Could not reach Sarvam. Check your internet connection and try again.');
+    throw new AppError(504, LOCAL ? 'Could not reach Sarvam. Check your internet connection and try again.' : 'The coach took too long to answer. Try again in a minute.');
   }
   console.error(`Sarvam ${r.status} ${path}:`, (await r.text()).slice(0, 500));
   throw new AppError(502, (r.status === 400 && on400) || SARVAM_ERRORS[r.status] || 'Sarvam had a problem. Try again in a minute.');
@@ -189,7 +193,7 @@ async function speak(req) {
     const r = await json('/text-to-speech', {
       text, language_code, pace, model: 'bulbul:v4-flash', speaker: VOICE,
       speech_sample_rate: 24000, output_audio_codec: 'mp3',
-    }, 'Sarvam could not speak this. If you changed COACH_VOICE, check the voice name.').catch((e) => { giveBack(); throw e; });
+    }, LOCAL ? 'Sarvam could not speak this. If you changed COACH_VOICE, check the voice name.' : 'The coach could not say this aloud. You can still read it.').catch((e) => { giveBack(); throw e; });
     if (!r.audios?.[0]) throw new AppError(502, 'Sarvam sent no audio. Try again.');
     if (spoken.size >= 200) spoken.delete(spoken.keys().next().value);
     spoken.set(key, Buffer.from(r.audios[0], 'base64'));
@@ -212,7 +216,7 @@ http.createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && Object.hasOwn(API, url.pathname)) {
       if (req.headers['sec-fetch-site'] === 'cross-site') throw new AppError(403, 'Open BolBindhaast itself to use it.');
-      if (!KEY) throw new AppError(503, 'No Sarvam key yet. Add SARVAM_API_KEY to your .env file, then restart.');
+      if (!KEY) throw new AppError(503, forOwner('No Sarvam key yet. Add SARVAM_API_KEY to your .env file, then restart.'));
       const out = await API[url.pathname](req, url);
       if (!Buffer.isBuffer(out)) return send(res, 200, out);
       res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
@@ -232,7 +236,7 @@ http.createServer(async (req, res) => {
   } catch (e) {
     const known = e instanceof AppError || e instanceof LimitError;
     if (!known) console.error(e);
-    send(res, known ? e.status : 500, { error: known ? e.message : 'Something broke on the server. Check the terminal.' });
+    send(res, known ? e.status : 500, { error: known ? e.message : LOCAL ? 'Something broke on the server. Check the terminal.' : 'Something went wrong. Try again in a minute.' });
   }
 }).listen(PORT, HOST, () => {
   console.log(`BolBindhaast is running at http://localhost:${PORT}`);

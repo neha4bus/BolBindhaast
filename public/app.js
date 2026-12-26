@@ -14,8 +14,18 @@ const SIGNALS = { none: '', green: 'Green: you have reached your time', yellow: 
 const $ = (s, el = document) => el.querySelector(s);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text, className: className || '' });
-const explain = (e) => (e instanceof TypeError ? 'Could not reach the app. Is the server still running?'
+const OFFLINE = 'Could not reach BolBindhaast. Check your connection, then try again.';
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const explain = (e) => (e instanceof TypeError ? OFFLINE
   : e.name === 'EncodingError' ? 'That recording was too short. Record it again.' : e.message);
+
+// While the host wakes up or restarts, it can answer with a web page instead of our own reply.
+async function readReply(res) {
+  const data = await res.json().catch(() => null);
+  if (res.ok && data) return data;
+  const message = data?.error || 'BolBindhaast is waking up. Wait a few seconds, then try again.';
+  throw Object.assign(new Error(message), { shown: message });
+}
 
 let topic = '';
 let deck = [];
@@ -64,7 +74,7 @@ async function setTopic(text) {
   topic = text; thought = '';
   takes = []; urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
   $('audio', speakStep).hidden = true; $('audio', speakStep).removeAttribute('src');
-  $('#topic').textContent = text; $('#pick').value = text; $('#draw').textContent = 'Draw another topic';
+  $('#topic').textContent = text; $('#reminder').textContent = text; $('#pick').value = text; $('#draw').textContent = 'Draw another topic';
   $('.think .out').hidden = true; $('#result').hidden = true; $('.steps').hidden = false;
   document.querySelectorAll('.step .status').forEach((s) => { s.textContent = ''; });
   document.querySelectorAll('.resend').forEach((b) => { b.hidden = true; });
@@ -82,6 +92,8 @@ function startCountdown() {
   let left = THINK_SECONDS;
   const show = () => { $('.status', speakStep).textContent = `Think now. Recording starts in ${left} seconds.`; };
   show(); $('#hold').hidden = false;
+  // On a phone this panel is below the screen. Nobody should be recorded without seeing the countdown.
+  if (speakStep.getBoundingClientRect().bottom > window.innerHeight) speakStep.scrollIntoView({ block: 'end', behavior: calm() ? 'auto' : 'smooth' });
   countdown = setInterval(() => {
     left -= 1;
     if (left > 0) return show();
@@ -124,8 +136,8 @@ async function start(step) {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     let speech = '';
     if (!isThink) {
-      const turn = await (await post('/api/start', {})).json().catch(() => ({}));
-      speech = turn.speech; showLeft(turn.left ?? null);
+      const turn = await readReply(await post('/api/start', {}));
+      speech = turn.speech; showLeft(turn.left);
     }
     const recorder = new MediaRecorder(stream);
     const chunks = [];
@@ -161,16 +173,14 @@ async function start(step) {
     status.textContent = {
       NotAllowedError: 'The microphone is blocked. Allow it in your browser’s address bar, then try again.',
       NotFoundError: 'No microphone found. Plug one in, then try again.',
-      TypeError: 'Could not reach the app. Is the server still running?',
-    }[e.name] || e.shown || 'This browser could not start recording. Try Chrome, at http://localhost.';
+      TypeError: OFFLINE,
+    }[e.name] || e.shown || 'This browser could not start recording. If you opened this link inside another app, open it in Chrome or Safari instead.';
   } finally { busy = false; refreshButtons(); }
 }
 
 async function sendAudio(path, pcm, speech = '') {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Speech': speech, ...access() }, body: wav(pcm) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error);
-  return data;
+  return readReply(res);
 }
 
 async function finish(step, recording, limits, speech) {
@@ -222,7 +232,7 @@ async function finish(step, recording, limits, speech) {
 // ---------- the evaluation ----------
 async function post(path, body) {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...access() }, body: JSON.stringify(body) });
-  if (!res.ok) { const { error } = await res.json(); throw Object.assign(new Error(error), { shown: error }); }
+  if (!res.ok) await readReply(res); // throws the reason
   return res;
 }
 
@@ -233,7 +243,7 @@ async function askCoach() {
   if (asked.metrics.wpm === null) { $('#coachStatus').textContent = 'Speak for at least 10 seconds and I can coach what you said.'; return; }
   $('#coachStatus').textContent = 'Your coach is preparing your evaluation';
   try {
-    const f = await (await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, aim: asked.limits.aim, speech: asked.speech })).json();
+    const f = await readReply(await post('/api/coach', { topic: asked.topic, transcript: asked.transcript, thought: asked.thought, aim: asked.limits.aim, speech: asked.speech }));
     if (mine !== run) return;
     showCoach(f, OPENERS[run % OPENERS.length]);
     showCompare(takes);
@@ -289,6 +299,12 @@ function showCoach(f, opener) {
 
 // ---------- the coach's voice ----------
 const player = new Audio();
+// Phones only allow sound that starts from a tap, and the coach's voice arrives a moment later.
+// Playing a silent clip on the first tap lets this player speak from then on.
+document.addEventListener('click', () => {
+  player.src = URL.createObjectURL(wav(new Float32Array(800)));
+  player.play().catch(() => {});
+}, { once: true, capture: true });
 let voiceRun = 0;
 function stopVoice() {
   voiceRun += 1; player.pause();
@@ -318,7 +334,7 @@ async function say(lines, { slow = false, status = $('#voiceStatus') } = {}) {
     if (mine === voiceRun) status.textContent = '';
   } catch (e) {
     if (mine !== voiceRun) return;
-    status.textContent = e.name === 'NotAllowedError' ? 'Your browser blocked the sound. Press the button to hear it.' : explain(e);
+    status.textContent = e.name === 'NotAllowedError' ? `Your browser blocked the sound. ${status.id === 'topicStatus' ? 'Read your topic above.' : 'Press the button to hear it.'}` : explain(e);
   }
 }
 
@@ -365,7 +381,7 @@ function showResult({ transcript, words, seconds, limits }, isSample) {
   $('#ribbon').replaceChildren(...ribbon(m.words));
   $('#result').hidden = false;
   $('#result').focus({ preventScroll: true });
-  $('#result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('#result').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
 }
 
 // Your words, with a gold bar for every long silence.
