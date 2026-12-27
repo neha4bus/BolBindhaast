@@ -2,25 +2,79 @@
 
 **तू बोल बिनधास्त, मी आहे ना!** (Speak fearlessly, I'm here!)
 
-Impromptu English speaking practice for people who think in Marathi. It works like the table topics round at a public speaking club, with a private coach. Built for the Sarvam Year-End Hackathon, "Learn a New Skill" track.
+**Think in Marathi. Speak clearly in English. See what got lost on the way.**
 
-**[Watch a live recording](https://youtu.be/u9IKm6zXi6Y)** (15 seconds): a real speech, transcribed and timed by Sarvam Saaras v4.
+**[Watch a short recording](https://youtu.be/u9IKm6zXi6Y)** (15 seconds, from an earlier design)
+
+![Three phone screens: start, think and speak](docs/round.png)
+
+## Why I built it
+
+Marathi is my mother tongue. I built BolBindhaast to practise a new skill: getting my own thoughts across in spoken English.
+
+Grammar was never the whole problem. A thought is complete in Marathi, and then half of it goes missing in English. So this coach does not hand you a sentence to repeat. It starts from your own thought, listens to your English, and shows you what did not make it.
+
+*Built by Neha Joshi for the Sarvam Year-End Hackathon, "Learn a New Skill" track.*
+
+## What makes it different
+
+### It shows what got lost
+
+Think aloud in Marathi, then speak in English. Each idea is joined to the English words that carried it. The ones that never arrived stand out.
+
+![Four Marathi ideas, three joined to English phrases and one marked as lost](docs/what-got-lost.png)
+
+### It shows whether you improved
+
+The coach gives you one thing to fix. Take the same topic again and see both takes side by side. If something got worse, it says so.
+
+![Two takes compared on eight measures, with a voice timeline for each](docs/before-and-after.png)
+
+### It lets you see your own voice
+
+Gold is silence, pink is a filler word, and the flag marks your main point. Press anywhere to hear that moment.
+
+![A speech drawn as a timeline](docs/voice-timeline.png)
+
+*The results in these pictures come from the app's built-in example, not from a real user.*
 
 ## How a round works
 
-1. **Draw a topic** you haven't prepared. The coach reads it aloud.
-2. **Think for 15 seconds.** Stuck? Think aloud in Marathi and see your thought in English. Recording starts only when you press the button.
-3. **Speak for 1 to 2 minutes** (or a 30-second warm-up). The panel turns green, yellow, then red, like a timekeeper's lights.
-4. **Hear your evaluation:** one strength, one fix, two phrases to say better, and your own speech said more clearly.
-5. **See what got lost:** if you thought aloud first, a map joins each Marathi idea to the English words that carried it, and shows the ones that never arrived.
-6. **See your voice:** a timeline of your speech with every pause, filler and your main point. Press it to hear that moment.
-7. **See the numbers:** time, fillers, long pauses, pace and repeats, drawn into your transcript.
-8. **Try the same topic again** and see take 1 against your latest take: what got better, what slipped, both transcripts and both recordings.
+1. **Get a topic** you haven't prepared. मैना, the myna coach, reads it aloud.
+2. **Think** for 15 seconds, or think aloud in Marathi. Six other Indian languages work too.
+3. **Speak** for 30 seconds, or for 1 to 2 minutes. The screen turns green, yellow, then red, like the timing lights at a public speaking club.
+4. **Hear one thing to fix**, in a warm voice with a little Marathi. Then try the same topic again.
 
 | Lights | Green | Yellow | Red | Stops |
 |---|---|---|---|---|
+| 30 seconds | 0:20 | 0:25 | 0:30 | 0:40 |
 | 1 to 2 minutes | 1:00 | 1:30 | 2:00 | 2:30 |
-| Warm-up | 0:20 | 0:25 | 0:30 | 0:40 |
+
+No key and no microphone? Press **See an example first**.
+
+## How it uses Sarvam
+
+| Step | Sarvam product | Why this one |
+|---|---|---|
+| Your Marathi thought | **Saaras v4**, `codemix` and `translate` | Keeps the English words people mix into Marathi, and gives the meaning in English |
+| Your English speech | **Saaras v4**, `verbatim` with word timestamps | Keeps the "um"s, and times every word |
+| The coaching and the idea map | **Sarvam 105B** with structured output | Matches ideas across two languages, finds your main point, picks one fix |
+| The coach's voice | **Bulbul v4 Flash** | One voice for both Marathi and English |
+
+Direct transcription takes up to 30 seconds, so a longer speech is cut at its quietest moments, sent in pieces and put back on one timeline. A 2-minute speech makes about 5 transcription requests, 1 to 3 coaching requests and up to 3 voice requests.
+
+## Keeping the coach honest
+
+An AI coach can sound sure and be wrong, so the app checks it:
+
+- **It must quote you.** The coach has to use your exact words. A quote the app cannot find in your recording is not shown.
+- **No guessed numbers.** Time, pace, pauses and fillers are calculated from word timings in `public/metrics.js`.
+- **"Lost" has to be earned.** Each idea must be found in your own thought, or it is dropped. A match the app cannot confirm is marked "could not check", never "lost".
+- **No flattery.** Small changes between takes count as "same".
+- **No accent score.** The coach is told that Indian English is correct English.
+- **Fixed Marathi lines.** The coach's Marathi is a short set of fixed lines, not generated on the spot.
+
+**Known limits:** the coach is told not to add facts to the clearer version of your speech, but a model can still slip, so check it. "Like", "so" and "you know" are marked but not counted as fillers. A long pause is 0.7 seconds or more. The comfortable range of 110 to 165 words a minute is a rule of thumb.
 
 ## Run it
 
@@ -31,30 +85,6 @@ You need Node.js 18 or newer and a Sarvam API key. There is nothing to install.
 3. Open http://localhost:3000 and allow the microphone.
 
 Run the tests with `npm test`.
-
-## How it uses Sarvam
-
-| Step | Sarvam product | Why |
-|---|---|---|
-| Marathi thought | Saaras v4 `codemix` and `translate` | Shows your words, and what they mean in English |
-| English speech | Saaras v4 `verbatim` with word timestamps | Keeps fillers, and times each word |
-| Evaluation | Sarvam 105B with structured output | Finds your main point and support, picks one fix, rewrites your speech |
-| Coach's voice | Bulbul v4 Flash | Speaks the topic, the evaluation and the clearer speech |
-
-Direct transcription takes up to 30 seconds, so a longer speech is cut at its quietest moments, sent in pieces and put back on one timeline. A 2-minute speech makes about 5 transcription requests, 1 to 3 coaching requests and up to 3 voice requests.
-
-## Keeping the coach honest
-
-- Fillers, pauses, pace and time are calculated in `public/metrics.js`, not guessed by a model.
-- The coach must quote your exact words. A quote the app cannot find in your recording is not shown.
-- "Main point after 20 seconds" comes from the word timings.
-- What got lost: each idea must be found in your own thought, or it is dropped. A match that cannot be found in your speech is marked "could not check", never "lost".
-- Before and after: small changes count as "same", and anything that got worse is shown.
-- It is told not to add facts to your clearer speech, but check it: a model can still slip.
-- It is told that Indian English is correct English. There is no accent score.
-- The Marathi lines are written by hand, not generated.
-
-"Like", "so" and "you know" are marked but not counted as fillers. A long pause is 0.7 seconds or more. The 110 to 165 words a minute range is a rule of thumb.
 
 ## Privacy
 
@@ -70,7 +100,7 @@ The live app runs on one Sarvam key, so use is limited each day. Limits are off 
 | All visitors together | 100 |
 | Judges, counted separately | 40 each, 100 together |
 
-Each speech is capped at 2:40 of audio and 3 coaching requests. Think-aloud turns and voice clips have matching limits. The sample result is always free. Change the numbers with the settings in `.env.example`.
+Each speech is capped at 2:40 of audio and 3 coaching requests. Think-aloud turns and voice clips have matching limits. The built-in example is always free. Change the numbers with the settings in `.env.example`.
 
 Visitors are counted by a scrambled form of their internet address, kept in memory only. People on one network can share a limit. Counts start again at midnight India time, and also when the server restarts, so also use a Sarvam key with limited credits.
 
