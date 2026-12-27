@@ -4,6 +4,8 @@
 
 **Think in Marathi. Speak clearly in English. See what got lost on the way.**
 
+**[Try it live](https://bolbindhaast.onrender.com/)** (after a quiet spell, it can take about a minute to wake up)
+
 **[Watch a short recording](https://youtu.be/u9IKm6zXi6Y)** (15 seconds, from an earlier design)
 
 ![Three phone screens: start, think and speak](docs/round.png)
